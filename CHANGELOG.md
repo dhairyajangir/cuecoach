@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
+2027 glassmorphic redesign and automatic best-shot coaching.
+
+### Added
+- Auto-best coaching metadata on every `Shot` (Kotlin & Swift): `confidence` (`8..99%`), `tier` badge (`EASY`, `CLEAN`, `TRICKY`, `BANK`, `RISKY`), concise hit `advice`, and rail-clearance leave penalty.
+- Subtle dashed runner-up shot preview behind the auto-picked best shot across Android, iOS, and live overlay.
+- Smart hysteresis smoothing in `OverlayService` to reduce frame-to-frame shot flicker.
+- Floating frosted-glass coaching pill above the detected table in the Android live overlay.
+- Reusable `GlassUi` styling helpers on Android and `.ultraThinMaterial` glassmorphic HUD cards/pills on iOS.
+
+### Changed
+- Redesigned Android `MainActivity`, `TableView`, and `OverlayService` and iOS `ContentView`, `TableView`, and `ScreenshotAnalyzerView` with deep obsidian ambient backdrops, carbon rails, glowing trajectory lines, ghost-ball crosshair reticles, and pocket lock rings.
+- Release APK updated to `cuecoach-1.2.0.apk`.
+
 ## [1.1.0] - 2026-12-24
 
 Live Android pass-through overlay and iOS screenshot analyzer.

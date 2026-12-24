@@ -27,8 +27,10 @@ its built-in practice table, or detect the table and balls directly from 8 Ball 
    | Dashed blue line | Roughly where the white ball goes next |
    | Dashed red line | The white ball may drop in a pocket |
 
-3. **Compare.** **Next shot** steps through the other options, easiest first, including
-   one-cushion bank shots.
+3. **Auto-best guidance.** CueCoach automatically highlights the highest-scoring shot with a
+   confidence `%`, tier badge (`EASY` / `CLEAN` / `TRICKY` / `BANK` / `RISKY`), hit advice, glowing
+   ghost-ball crosshair, and a faint dashed preview of the runner-up option. Tap **Alt shot** only
+   if you want to override it.
 
 ### Live overlay (Android)
 1. Tap **Start overlay** in CueCoach. Grant **Display over other apps** and approve the

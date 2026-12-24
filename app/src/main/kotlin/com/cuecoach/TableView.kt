@@ -4,8 +4,11 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.view.MotionEvent
 import android.view.View
 import com.cuecoach.engine.Shot
@@ -14,10 +17,20 @@ import com.cuecoach.engine.Table
 import com.cuecoach.engine.Vec
 import kotlin.math.min
 
-/** The practice table: draws it, lets balls be dragged and shows the selected shot. */
+/** Structured HUD state emitted whenever the auto-selected shot changes. */
+data class ShotStatus(
+    val message: String,
+    val tier: String? = null,
+    val confidence: Int = 0,
+)
+
+/**
+ * 2027-styled interactive practice table:
+ * deep obsidian rails, glowing hairline trim, luminous auto-best shot trajectory,
+ * ghost-ball crosshair reticle, and subtle 2nd-best preview.
+ */
 class TableView(context: Context) : View(context) {
-    /** Called with a description of the shot on screen whenever it changes. */
-    var onShotChanged: (String) -> Unit = {}
+    var onShotUpdated: (ShotStatus) -> Unit = {}
 
     private var cue = Vec(0.0, 0.0)
     private val balls = linkedMapOf<Int, Vec>()
@@ -29,9 +42,7 @@ class TableView(context: Context) : View(context) {
     private var originX = 0f
     private var originY = 0f
 
-    /** 0 is the cue ball, 1 to 15 an object ball, null nothing. */
     private var dragging: Int? = null
-
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -61,7 +72,6 @@ class TableView(context: Context) : View(context) {
         invalidate()
     }
 
-    /** Ball positions as number, x, y triples; the cue ball is number 0. */
     fun saveLayout(): FloatArray =
         (listOf(0 to cue) + balls.toList())
             .flatMap { (n, p) -> listOf(n.toFloat(), p.x.toFloat(), p.y.toFloat()) }
@@ -80,22 +90,21 @@ class TableView(context: Context) : View(context) {
     private fun solve() {
         numbers = balls.keys.toList()
         shots = ShotSolver.solve(cue, balls.values.toList())
-        selected = 0
+        selected = 0 // Always auto-picks the highest-scoring best shot.
         report()
         invalidate()
     }
 
     private fun report() {
         val shot = shots.getOrNull(selected)
-        onShotChanged(
+        onShotUpdated(
             when {
-                balls.isEmpty() -> context.getString(R.string.no_balls)
-                shot == null -> context.getString(R.string.no_shot)
-                else -> buildString {
-                    append("${selected + 1}/${shots.size} · ball ${numbers[shot.ballIndex]}")
-                    append(" to ${shot.pocket.name} · cut ${Math.round(shot.cutDegrees)}°")
-                    if (shot.isBank) append(" · bank (estimate)")
-                    if (shot.scratchRisk) append(" · scratch risk")
+                balls.isEmpty() -> ShotStatus(context.getString(R.string.no_balls))
+                shot == null -> ShotStatus(context.getString(R.string.no_shot))
+                else -> {
+                    val autoTag = if (selected == 0) "AUTO" else "${selected + 1}/${shots.size}"
+                    val msg = "$autoTag · Ball ${numbers[shot.ballIndex]} → ${shot.pocket.name} · ${shot.advice}"
+                    ShotStatus(msg, shot.tier, shot.confidence)
                 }
             },
         )
@@ -104,7 +113,6 @@ class TableView(context: Context) : View(context) {
     private fun others(number: Int): List<Vec> =
         (listOf(0 to cue) + balls.toList()).filter { it.first != number }.map { it.second }
 
-    /** Pushes [wanted] out of any ball it overlaps, or returns null if there is no room. */
     private fun separate(wanted: Vec, others: List<Vec>): Vec? {
         val diameter = 2 * Table.BALL_RADIUS
         var p = Table.clamp(wanted)
@@ -137,7 +145,6 @@ class TableView(context: Context) : View(context) {
 
     private fun sx(x: Double) = originX + x.toFloat() * scale
     private fun sy(y: Double) = originY + y.toFloat() * scale
-
     private fun toTable(x: Float, y: Float) =
         Vec(((x - originX) / scale).toDouble(), ((y - originY) / scale).toDouble())
 
@@ -158,7 +165,6 @@ class TableView(context: Context) : View(context) {
                 solve()
             }
             MotionEvent.ACTION_UP -> {
-                // Dropping an object ball beyond the rail takes it off the table.
                 val number = dragging ?: return false
                 if (number != 0 && at.distanceTo(Table.clamp(at)) > RAIL) {
                     balls.remove(number)
@@ -176,70 +182,149 @@ class TableView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         drawTable(canvas)
-        val shot = shots.getOrNull(selected)
-        if (shot != null) drawShot(canvas, shot)
+
+        // Subtle runner-up preview so the user sees why the auto-picked shot wins.
+        if (shots.size > 1) {
+            val runnerUpIndex = if (selected == 0) 1 else 0
+            drawRunnerUp(canvas, shots[runnerUpIndex])
+        }
+
+        shots.getOrNull(selected)?.let { drawShot(canvas, it) }
         drawBall(canvas, cue, 0)
         balls.forEach { (number, position) -> drawBall(canvas, position, number) }
     }
 
     private fun fill(color: Int) = paint.apply {
         style = Paint.Style.FILL
+        shader = null
         this.color = color
         pathEffect = null
     }
 
     private fun stroke(color: Int, width: Float) = paint.apply {
         style = Paint.Style.STROKE
+        shader = null
         this.color = color
         strokeWidth = width * scale
         strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
         pathEffect = null
     }
 
     private fun drawTable(canvas: Canvas) {
         val rail = RAIL.toFloat() * scale
-        canvas.drawRoundRect(
-            sx(0.0) - rail, sy(0.0) - rail, sx(Table.WIDTH) + rail, sy(Table.HEIGHT) + rail,
-            rail, rail, fill(Color.rgb(62, 39, 35)),
+        val l = sx(0.0)
+        val t = sy(0.0)
+        val r = sx(Table.WIDTH)
+        val b = sy(Table.HEIGHT)
+
+        // Outer glass-carbon rail frame.
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(
+            l - rail, t - rail, r + rail, b + rail,
+            Color.rgb(24, 34, 54), Color.rgb(11, 16, 28), Shader.TileMode.CLAMP,
         )
-        canvas.drawRect(
-            sx(0.0), sy(0.0), sx(Table.WIDTH), sy(Table.HEIGHT), fill(Color.rgb(27, 110, 83)),
+        canvas.drawRoundRect(l - rail, t - rail, r + rail, b + rail, rail * 0.9f, rail * 0.9f, paint)
+        paint.shader = null
+
+        // Luminous outer hairline border.
+        stroke(Color.argb(90, 56, 232, 255), 5f)
+        canvas.drawRoundRect(l - rail, t - rail, r + rail, b + rail, rail * 0.9f, rail * 0.9f, paint)
+
+        // Ambient emerald-teal felt with soft overhead light falloff.
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(
+            (l + r) / 2f, (t + b) / 2f, (r - l) * 0.62f,
+            Color.rgb(20, 122, 98), Color.rgb(10, 62, 56), Shader.TileMode.CLAMP,
         )
+        canvas.drawRect(l, t, r, b, paint)
+        paint.shader = null
+
+        // Inner cushion hairline glow.
+        stroke(Color.argb(75, 255, 255, 255), 4f)
+        canvas.drawRect(l, t, r, b, paint)
+
+        // Subtle headstring line for spatial reference.
+        stroke(Color.argb(38, 255, 255, 255), 3f)
+        val headX = sx(Table.WIDTH * 0.25)
+        canvas.drawLine(headX, t, headX, b, paint)
+
+        // Pockets with subtle glowing rims.
         for (pocket in Table.pockets) {
-            canvas.drawCircle(
-                sx(pocket.target.x), sy(pocket.target.y),
-                Table.CAPTURE_RADIUS.toFloat() * scale, fill(Color.rgb(12, 12, 12)),
-            )
+            val px = sx(pocket.target.x)
+            val py = sy(pocket.target.y)
+            val pr = Table.CAPTURE_RADIUS.toFloat() * scale
+            canvas.drawCircle(px, py, pr * 1.12f, fill(Color.argb(85, 0, 0, 0)))
+            canvas.drawCircle(px, py, pr, fill(Color.rgb(7, 10, 16)))
+            stroke(Color.argb(70, 56, 232, 255), 3.5f)
+            canvas.drawCircle(px, py, pr, paint)
         }
     }
 
     private fun line(canvas: Canvas, from: Vec, to: Vec) =
         canvas.drawLine(sx(from.x), sy(from.y), sx(to.x), sy(to.y), paint)
 
-    private fun drawShot(canvas: Canvas, shot: Shot) {
-        val radius = Table.BALL_RADIUS.toFloat() * scale
-        val aim = (shot.ghost - cue).unit()
-
-        stroke(Color.rgb(214, 160, 92), 18f)
-        line(canvas, cue - aim * 60.0, cue - aim * 520.0)
-
-        stroke(Color.WHITE, 8f)
+    private fun drawRunnerUp(canvas: Canvas, shot: Shot) {
+        stroke(Color.argb(58, 255, 255, 255), 5f).pathEffect =
+            DashPathEffect(floatArrayOf(18f * scale, 22f * scale), 0f)
         line(canvas, cue, shot.ghost)
-        canvas.drawCircle(sx(shot.ghost.x), sy(shot.ghost.y), radius, paint)
-
-        stroke(Color.rgb(255, 214, 64), 8f)
         path.rewind()
         shot.objectPath.forEachIndexed { i, p ->
             if (i == 0) path.moveTo(sx(p.x), sy(p.y)) else path.lineTo(sx(p.x), sy(p.y))
         }
         canvas.drawPath(path, paint)
-        canvas.drawCircle(
-            sx(shot.pocket.target.x), sy(shot.pocket.target.y),
-            Table.CAPTURE_RADIUS.toFloat() * scale, paint,
-        )
+    }
 
-        val after = if (shot.scratchRisk) Color.rgb(255, 82, 82) else Color.rgb(144, 202, 249)
-        stroke(after, 8f).pathEffect = DashPathEffect(floatArrayOf(30f * scale, 30f * scale), 0f)
+    private fun drawShot(canvas: Canvas, shot: Shot) {
+        val radius = Table.BALL_RADIUS.toFloat() * scale
+        val aim = (shot.ghost - cue).unit()
+
+        // Cue stick guide behind white ball (glow + core).
+        stroke(Color.argb(70, 255, 198, 120), 34f)
+        line(canvas, cue - aim * 60.0, cue - aim * 540.0)
+        stroke(Color.rgb(225, 178, 114), 16f)
+        line(canvas, cue - aim * 60.0, cue - aim * 540.0)
+
+        // Glowing aim line from white ball to ghost-ball contact reticle.
+        stroke(Color.argb(75, 56, 232, 255), 22f)
+        line(canvas, cue, shot.ghost)
+        stroke(Color.WHITE, 7.5f)
+        line(canvas, cue, shot.ghost)
+
+        // Ghost-ball ring + subtle crosshair.
+        val gx = sx(shot.ghost.x)
+        val gy = sy(shot.ghost.y)
+        stroke(Color.argb(95, 56, 232, 255), 16f)
+        canvas.drawCircle(gx, gy, radius, paint)
+        stroke(Color.WHITE, 6.5f)
+        canvas.drawCircle(gx, gy, radius, paint)
+        stroke(Color.argb(180, 56, 232, 255), 4f)
+        canvas.drawLine(gx - radius * 0.45f, gy, gx + radius * 0.45f, gy, paint)
+        canvas.drawLine(gx, gy - radius * 0.45f, gx, gy + radius * 0.45f, paint)
+
+        // Object ball path to pocket (glow + crisp gold core).
+        path.rewind()
+        shot.objectPath.forEachIndexed { i, p ->
+            if (i == 0) path.moveTo(sx(p.x), sy(p.y)) else path.lineTo(sx(p.x), sy(p.y))
+        }
+        val mainColor = if (shot.scratchRisk) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_GOLD
+        stroke(Color.argb(80, Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor)), 22f)
+        canvas.drawPath(path, paint)
+        stroke(mainColor, 7.5f)
+        canvas.drawPath(path, paint)
+
+        // Target pocket lock ring.
+        val px = sx(shot.pocket.target.x)
+        val py = sy(shot.pocket.target.y)
+        val pr = Table.CAPTURE_RADIUS.toFloat() * scale
+        stroke(Color.argb(90, Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor)), 18f)
+        canvas.drawCircle(px, py, pr * 1.15f, paint)
+        stroke(mainColor, 7f)
+        canvas.drawCircle(px, py, pr * 1.05f, paint)
+
+        // Dashed cue path after contact.
+        val after = if (shot.scratchRisk) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_CYAN
+        stroke(after, 6.5f).pathEffect = DashPathEffect(floatArrayOf(28f * scale, 26f * scale), 0f)
         line(canvas, shot.cuePathAfter.first(), shot.cuePathAfter.last())
     }
 
@@ -247,8 +332,15 @@ class TableView(context: Context) : View(context) {
         val x = sx(position.x)
         val y = sy(position.y)
         val radius = Table.BALL_RADIUS.toFloat() * scale
+
+        // Soft contact shadow.
+        canvas.drawCircle(x + radius * 0.14f, y + radius * 0.18f, radius * 1.02f, fill(Color.argb(115, 0, 0, 0)))
+
         if (number == 0) {
             canvas.drawCircle(x, y, radius, fill(Color.WHITE))
+            canvas.drawCircle(x - radius * 0.28f, y - radius * 0.28f, radius * 0.26f, fill(Color.argb(190, 255, 255, 255)))
+            stroke(Color.argb(90, 56, 232, 255), 3f)
+            canvas.drawCircle(x, y, radius, paint)
             return
         }
         val color = BALL_COLORS[(number - 1) % 8]
@@ -260,27 +352,26 @@ class TableView(context: Context) : View(context) {
             canvas.drawCircle(x, y, radius, fill(color))
             canvas.restore()
         }
-        canvas.drawCircle(x, y, radius * 0.66f, fill(Color.WHITE))
-        fill(Color.BLACK).textAlign = Paint.Align.CENTER
-        paint.textSize = radius
-        canvas.drawText(number.toString(), x, y + radius * 0.35f, paint)
+        canvas.drawCircle(x, y, radius * 0.64f, fill(Color.WHITE))
+        fill(Color.rgb(16, 20, 28)).textAlign = Paint.Align.CENTER
+        paint.textSize = radius * 0.96f
+        canvas.drawText(number.toString(), x, y + radius * 0.34f, paint)
+        canvas.drawCircle(x - radius * 0.28f, y - radius * 0.32f, radius * 0.20f, fill(Color.argb(135, 255, 255, 255)))
     }
 
     private companion object {
-        const val RAIL = 110.0
-
-        /** Wider than a ball so that a finger can pick one up. */
-        const val GRAB_RADIUS = 90.0
+        const val RAIL = 112.0
+        const val GRAB_RADIUS = 92.0
 
         val BALL_COLORS = intArrayOf(
-            Color.rgb(245, 190, 0),
-            Color.rgb(25, 80, 190),
-            Color.rgb(200, 35, 35),
-            Color.rgb(110, 40, 140),
-            Color.rgb(235, 110, 20),
-            Color.rgb(20, 120, 50),
-            Color.rgb(125, 30, 40),
-            Color.rgb(20, 20, 20),
+            Color.rgb(250, 198, 22),
+            Color.rgb(32, 102, 228),
+            Color.rgb(222, 48, 56),
+            Color.rgb(132, 58, 192),
+            Color.rgb(245, 124, 32),
+            Color.rgb(24, 152, 74),
+            Color.rgb(154, 42, 58),
+            Color.rgb(22, 24, 30),
         )
     }
 }

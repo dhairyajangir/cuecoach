@@ -13,6 +13,12 @@ struct Shot: Sendable {
     let scratchRisk: Bool
     /// Lower is easier.
     let difficulty: Double
+    /// Estimated make confidence (8..99).
+    let confidence: Int
+    /// Short badge ("EASY", "CLEAN", "TRICKY", "BANK", "RISKY").
+    let tier: String
+    /// Concise auto-coaching instruction for where/how to hit.
+    let advice: String
 
     var isBank: Bool { objectPath.count > 2 }
 }
@@ -110,14 +116,41 @@ enum ShotSolver {
         let (end, scratch) = roll(from: ghost, direction: tangent, reach: reach, others: others)
 
         let length = aim.length + zip(path, path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }
+        let railClearance = max(0, min(end.x - r, Table.width - r - end.x, end.y - r, Table.height - r - end.y))
+        let railPenalty = railClearance < 90 ? 6.0 : 0.0
+        let isBankShot = path.count > 2
         let difficulty = cut / maxCutDegrees * 50
             + length / Table.width * 20
-            + (path.count > 2 ? 30 : 0)
+            + (isBankShot ? 30 : 0)
             + (scratch ? 40 : 0)
+            + railPenalty
+
+        let confidence = min(99, max(8, Int(98.0 - difficulty * 0.92)))
+        let tier: String
+        if scratch {
+            tier = "RISKY"
+        } else if isBankShot {
+            tier = "BANK"
+        } else if cut <= 18 && length < Table.width * 0.85 {
+            tier = "EASY"
+        } else if cut <= 40 {
+            tier = "CLEAN"
+        } else {
+            tier = "TRICKY"
+        }
+
+        let cross = direction.x * line.y - direction.y * line.x
+        let sideHint = cut < 7 ? "Hit center" : (cross > 0 ? "Aim slightly left" : "Aim slightly right")
+        let leaveHint = scratch ? " · watch scratch"
+            : isBankShot ? " · cushion estimate"
+            : railClearance < 90 ? " · tight leave"
+            : " · safe leave"
+        let advice = "\(sideHint) · \(Int(cut.rounded()))° cut\(leaveHint)"
 
         return Shot(
             ballIndex: index, pocket: pocket, ghost: ghost, cutDegrees: cut,
-            objectPath: path, cuePathAfter: [ghost, end], scratchRisk: scratch, difficulty: difficulty
+            objectPath: path, cuePathAfter: [ghost, end], scratchRisk: scratch,
+            difficulty: difficulty, confidence: confidence, tier: tier, advice: advice
         )
     }
 

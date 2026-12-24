@@ -16,6 +16,12 @@ data class Shot(
     val scratchRisk: Boolean,
     /** Lower is easier. */
     val difficulty: Double,
+    /** Estimated make confidence (1..99). */
+    val confidence: Int = 50,
+    /** Short human-readable cue badge ("EASY", "CLEAN", "TRICKY", "BANK", "RISKY"). */
+    val tier: String = "CLEAN",
+    /** Concise auto-coaching instruction for where/how to hit. */
+    val advice: String = "",
 ) {
     val isBank get() = objectPath.size > 2
 }
@@ -119,12 +125,47 @@ object ShotSolver {
         val (end, scratch) = roll(ghost, tangent, reach, others)
 
         val length = aim.length + path.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        // Mild position awareness: prefer leaves away from rails so next shot stays open.
+        val railClearance = minOf(
+            end.x - R,
+            Table.WIDTH - R - end.x,
+            end.y - R,
+            Table.HEIGHT - R - end.y,
+        ).coerceAtLeast(0.0)
+        val railPenalty = if (railClearance < 90.0) 6.0 else 0.0
+
+        val isBankShot = path.size > 2
         val difficulty = cut / MAX_CUT_DEGREES * 50 +
             length / Table.WIDTH * 20 +
-            (if (path.size > 2) 30 else 0) +
-            (if (scratch) 40 else 0)
+            (if (isBankShot) 30 else 0) +
+            (if (scratch) 40 else 0) +
+            railPenalty
 
-        return Shot(index, pocket, ghost, cut, path, listOf(ghost, end), scratch, difficulty)
+        val confidence = (98.0 - difficulty * 0.92).toInt().coerceIn(8, 99)
+        val tier = when {
+            scratch -> "RISKY"
+            isBankShot -> "BANK"
+            cut <= 18.0 && length < Table.WIDTH * 0.85 -> "EASY"
+            cut <= 40.0 -> "CLEAN"
+            else -> "TRICKY"
+        }
+
+        // Cross-product sign tells which side of the object ball the cue hits.
+        val cross = direction.x * line.y - direction.y * line.x
+        val sideHint = when {
+            cut < 7.0 -> "Hit center"
+            cross > 0.0 -> "Aim slightly left"
+            else -> "Aim slightly right"
+        }
+        val leaveHint = when {
+            scratch -> " · watch scratch"
+            isBankShot -> " · cushion estimate"
+            railClearance < 90.0 -> " · tight leave"
+            else -> " · safe leave"
+        }
+        val advice = "$sideHint · ${Math.round(cut)}° cut$leaveHint"
+
+        return Shot(index, pocket, ghost, cut, path, listOf(ghost, end), scratch, difficulty, confidence, tier, advice)
     }
 
     /** Rolls until [reach] runs out or a cushion, ball or pocket is met. */

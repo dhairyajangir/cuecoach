@@ -12,15 +12,17 @@ final class TableModel {
     init() { reset() }
 
     var shot: Shot? { shots.indices.contains(selected) ? shots[selected] : nil }
+    var runnerUpShot: Shot? {
+        guard shots.count > 1 else { return nil }
+        return shots[selected == 0 ? 1 : 0]
+    }
+    var isAutoBest: Bool { selected == 0 && !shots.isEmpty }
 
     var summary: String {
         if balls.isEmpty { return "Add a ball to see a shot." }
         guard let shot else { return "No clear shot from here. Move a ball." }
-        var text = "\(selected + 1)/\(shots.count) · ball \(balls[shot.ballIndex].number)"
-        text += " to \(shot.pocket.name) · cut \(Int(shot.cutDegrees.rounded()))°"
-        if shot.isBank { text += " · bank (estimate)" }
-        if shot.scratchRisk { text += " · scratch risk" }
-        return text
+        let tag = isAutoBest ? "AUTO" : "\(selected + 1)/\(shots.count)"
+        return "\(tag) · Ball \(balls[shot.ballIndex].number) → \(shot.pocket.name) · \(shot.advice)"
     }
 
     func reset() {

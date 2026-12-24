@@ -256,7 +256,7 @@ class OverlayService : Service() {
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.argb(190, 24, 32, 52))
+            background = GlassUi.floatingBubble(this@OverlayService)
             addView(toggleBtn)
             addView(nextBtn)
         }
@@ -387,9 +387,25 @@ class OverlayService : Service() {
                 val detected = FrameDetector.detect(argb, w, h)
                 val shots = if (detected != null) ShotSolver.solve(detected.cue, detected.balls) else emptyList()
                 mainHandler.post {
+                    val prevBest = lastShots.getOrNull(selectedShot)
                     lastDetected = detected
                     lastShots = shots
-                    selectedShot = if (shots.isEmpty()) 0 else selectedShot.coerceIn(0, shots.size - 1)
+                    selectedShot = if (shots.isEmpty()) {
+                        0
+                    } else if (prevBest != null && selectedShot == 0) {
+                        // Mild hysteresis: keep current auto-best unless a clearly better shot appears.
+                        val matchIdx = shots.indexOfFirst {
+                            it.pocket.name == prevBest.pocket.name &&
+                                it.ghost.distanceTo(prevBest.ghost) < Table.BALL_RADIUS * 2.5
+                        }
+                        if (matchIdx > 0 && shots[matchIdx].difficulty <= shots[0].difficulty + 4.0) {
+                            matchIdx
+                        } else {
+                            0
+                        }
+                    } else {
+                        selectedShot.coerceIn(0, shots.size - 1)
+                    }
                     pushShotToOverlay()
                 }
             } finally {
@@ -426,6 +442,7 @@ class OverlayService : Service() {
         overlayView.overlayOpacity = prefs.opacity
         overlayView.detected = lastDetected
         overlayView.shot = lastShots.getOrNull(selectedShot)
+        overlayView.runnerUp = if (lastShots.size > 1) lastShots[if (selectedShot == 0) 1 else 0] else null
         overlayView.invalidate()
     }
 
@@ -445,10 +462,11 @@ class OverlayService : Service() {
     }
 }
 
-/** Transparent, touch-pass-through canvas drawn directly over the 8-ball pool table. */
+/** Transparent, touch-pass-through 2027 HUD canvas drawn directly over the 8-ball pool table. */
 private class OverlayCanvasView(context: Context) : View(context) {
     var detected: DetectedTable? = null
     var shot: Shot? = null
+    var runnerUp: Shot? = null
     var overlayOpacity: Float = 0.78f
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -469,11 +487,11 @@ private class OverlayCanvasView(context: Context) : View(context) {
         fun sx(tablePoint: Vec): Float = (bounds.toNormalized(tablePoint).x * w).toFloat()
         fun sy(tablePoint: Vec): Float = (bounds.toNormalized(tablePoint).y * h).toFloat()
 
-        // Subtle table border so alignment is instantly obvious.
+        // Subtle luminous cyan table alignment frame.
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = max(2f, lineW * 0.5f)
         paint.pathEffect = null
-        paint.color = Color.argb((alpha * 0.45f).toInt(), 120, 220, 255)
+        paint.color = Color.argb((alpha * 0.42f).toInt(), 56, 232, 255)
         canvas.drawRect(
             (bounds.left * w).toFloat(),
             (bounds.top * h).toFloat(),
@@ -482,44 +500,114 @@ private class OverlayCanvasView(context: Context) : View(context) {
             paint,
         )
 
-        // Cue stick alignment line behind white ball.
+        // Subtle runner-up preview (2nd-best option).
+        runnerUp?.let { r ->
+            paint.color = Color.argb((alpha * 0.25f).toInt(), 255, 255, 255)
+            paint.strokeWidth = lineW * 0.7f
+            paint.pathEffect = DashPathEffect(floatArrayOf(ballRadiusPx * 0.8f, ballRadiusPx * 0.9f), 0f)
+            canvas.drawLine(sx(d.cue), sy(d.cue), sx(r.ghost), sy(r.ghost), paint)
+            paint.pathEffect = null
+        }
+
+        // Cue stick alignment glow + core.
         val aim = (s.ghost - d.cue).unit()
         val stickStart = d.cue - aim * 60.0
-        val stickEnd = d.cue - aim * 520.0
+        val stickEnd = d.cue - aim * 540.0
         paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = lineW * 1.9f
-        paint.color = Color.argb(alpha, 214, 160, 92)
+        paint.strokeWidth = lineW * 2.9f
+        paint.color = Color.argb((alpha * 0.30f).toInt(), 255, 198, 120)
+        canvas.drawLine(sx(stickStart), sy(stickStart), sx(stickEnd), sy(stickEnd), paint)
+        paint.strokeWidth = lineW * 1.8f
+        paint.color = Color.argb(alpha, 225, 178, 114)
         canvas.drawLine(sx(stickStart), sy(stickStart), sx(stickEnd), sy(stickEnd), paint)
 
-        // White line from cue ball to ghost-ball contact ring.
+        // Glowing aim line + ghost-ball crosshair reticle.
+        paint.strokeWidth = lineW * 2.4f
+        paint.color = Color.argb((alpha * 0.32f).toInt(), 56, 232, 255)
+        canvas.drawLine(sx(d.cue), sy(d.cue), sx(s.ghost), sy(s.ghost), paint)
         paint.strokeWidth = lineW
         paint.color = Color.argb(alpha, 255, 255, 255)
         canvas.drawLine(sx(d.cue), sy(d.cue), sx(s.ghost), sy(s.ghost), paint)
-        canvas.drawCircle(sx(s.ghost), sy(s.ghost), ballRadiusPx, paint)
 
-        // Yellow object-ball path to pocket (including cushion bounce for bank shots).
-        paint.color = Color.argb(alpha, 255, 214, 64)
+        val gx = sx(s.ghost)
+        val gy = sy(s.ghost)
+        paint.strokeWidth = lineW * 2.1f
+        paint.color = Color.argb((alpha * 0.38f).toInt(), 56, 232, 255)
+        canvas.drawCircle(gx, gy, ballRadiusPx, paint)
+        paint.strokeWidth = lineW
+        paint.color = Color.argb(alpha, 255, 255, 255)
+        canvas.drawCircle(gx, gy, ballRadiusPx, paint)
+        paint.strokeWidth = max(2f, lineW * 0.55f)
+        paint.color = Color.argb((alpha * 0.85f).toInt(), 56, 232, 255)
+        canvas.drawLine(gx - ballRadiusPx * 0.45f, gy, gx + ballRadiusPx * 0.45f, gy, paint)
+        canvas.drawLine(gx, gy - ballRadiusPx * 0.45f, gx, gy + ballRadiusPx * 0.45f, paint)
+
+        // Object ball path to pocket (glow + crisp gold/coral core).
+        val mainColor = if (s.scratchRisk) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_GOLD
         path.rewind()
         s.objectPath.forEachIndexed { i, p ->
             if (i == 0) path.moveTo(sx(p), sy(p)) else path.lineTo(sx(p), sy(p))
         }
+        paint.strokeWidth = lineW * 2.4f
+        paint.color = Color.argb((alpha * 0.32f).toInt(), Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor))
         canvas.drawPath(path, paint)
-        canvas.drawCircle(
-            sx(s.pocket.target),
-            sy(s.pocket.target),
-            (bounds.height * (Table.CAPTURE_RADIUS / Table.HEIGHT) * h).toFloat(),
-            paint,
-        )
+        paint.strokeWidth = lineW
+        paint.color = Color.argb(alpha, Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor))
+        canvas.drawPath(path, paint)
 
-        // Dashed cue-ball path after contact (red = scratch risk, blue = safe).
-        paint.color = if (s.scratchRisk) {
-            Color.argb(alpha, 255, 82, 82)
-        } else {
-            Color.argb(alpha, 144, 202, 249)
-        }
+        val px = sx(s.pocket.target)
+        val py = sy(s.pocket.target)
+        val pr = (bounds.height * (Table.CAPTURE_RADIUS / Table.HEIGHT) * h).toFloat()
+        paint.strokeWidth = lineW * 2.0f
+        paint.color = Color.argb((alpha * 0.35f).toInt(), Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor))
+        canvas.drawCircle(px, py, pr * 1.12f, paint)
+        paint.strokeWidth = lineW
+        paint.color = Color.argb(alpha, Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor))
+        canvas.drawCircle(px, py, pr * 1.05f, paint)
+
+        // Dashed cue-ball path after contact (coral = scratch risk, cyan = safe).
+        val afterColor = if (s.scratchRisk) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_CYAN
+        paint.color = Color.argb(alpha, Color.red(afterColor), Color.green(afterColor), Color.blue(afterColor))
         paint.pathEffect = DashPathEffect(floatArrayOf(ballRadiusPx * 1.1f, ballRadiusPx * 0.9f), 0f)
         val afterStart = s.cuePathAfter.first()
         val afterEnd = s.cuePathAfter.last()
         canvas.drawLine(sx(afterStart), sy(afterStart), sx(afterEnd), sy(afterEnd), paint)
+        paint.pathEffect = null
+
+        // Compact frosted-glass auto-coaching pill at the top-center of the detected table.
+        val label = "${s.tier} · ${s.confidence}% · ${s.advice}"
+        paint.style = Paint.Style.FILL
+        paint.textSize = max(22f, ballRadiusPx * 1.05f)
+        paint.textAlign = Paint.Align.CENTER
+        val textW = paint.measureText(label)
+        val pillPadX = ballRadiusPx * 1.1f
+        val pillH = paint.textSize * 1.65f
+        val pillCx = ((bounds.left + bounds.right) * 0.5 * w).toFloat()
+        val pillTop = max(12f, (bounds.top * h).toFloat() - pillH - 8f)
+        paint.color = Color.argb((alpha * 0.72f).toInt(), 8, 14, 28)
+        canvas.drawRoundRect(
+            pillCx - textW / 2f - pillPadX,
+            pillTop,
+            pillCx + textW / 2f + pillPadX,
+            pillTop + pillH,
+            pillH / 2f,
+            pillH / 2f,
+            paint,
+        )
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = Color.argb((alpha * 0.60f).toInt(), 56, 232, 255)
+        canvas.drawRoundRect(
+            pillCx - textW / 2f - pillPadX,
+            pillTop,
+            pillCx + textW / 2f + pillPadX,
+            pillTop + pillH,
+            pillH / 2f,
+            pillH / 2f,
+            paint,
+        )
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(alpha, 241, 246, 255)
+        canvas.drawText(label, pillCx, pillTop + pillH * 0.68f, paint)
     }
 }
