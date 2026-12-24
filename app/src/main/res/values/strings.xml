@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CueCoach</string>
+    <string name="next_shot">Next shot</string>
+    <string name="add_ball">Add ball</string>
+    <string name="reset">Reset</string>
+    <string name="add_tile">Add tile</string>
+    <string name="tile_already_added">The tile is already in Quick Settings.</string>
+    <string name="no_balls">Add a ball to see a shot.</string>
+    <string name="no_shot">No clear shot from here. Move a ball.</string>
+</resources>
