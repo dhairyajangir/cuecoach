@@ -30,6 +30,25 @@ the thinner the cut. If that path reaches a pocket, the shot is flagged as a scr
 Lower is easier: cut angle counts most, then total distance, with penalties for a bank and for a
 scratch risk.
 
+## Table and ball detection (`FrameDetector`)
+Both Kotlin and Swift engines include a zero-dependency detector operating on downscaled ARGB
+frames (~480 px wide):
+
+1. **Felt color estimation:** Samples the central 56% of the frame, bins saturated pixels by HSV
+   hue, and picks the dominant hue as the table felt (handles blue, red, green, and teal tables
+   plus subtle gradients/watermarks).
+2. **Table bounds:** Counts felt pixels per row and column, keeping the longest contiguous spans
+   and checking the aspect ratio (`1.45`–`2.55`). Result is stored as normalized `TableBounds`
+   (`0..1`).
+3. **Ball blobs:** Inside the felt (inset slightly from pocket mouths), marks pixels that differ
+   strongly from the felt color, runs 4-connected component clustering, and filters by expected ball
+   area, bounding box size, and fill ratio.
+4. **Cue ball selection:** Picks the brightest low-saturation blob (`whiteFraction >= 0.25`,
+   `meanV >= 0.65`) as the cue ball; remaining blobs become object balls (up to 15).
+5. **Coordinate mapping:** Projects detected centers into `2540 × 1270` mm for `ShotSolver`, then
+   projects computed paths back through `TableBounds.toNormalized` to align the overlay over the
+   screen or screenshot.
+
 ## Two copies of the engine
-`engine/` (Kotlin) and `ios/Engine/` (Swift) implement the same rules and the same nine tests.
-Change both together.
+`engine/` (Kotlin) and `ios/Engine/` (Swift) implement the same shot rules, `FrameDetector`, and
+matching unit test suites. Change both together.

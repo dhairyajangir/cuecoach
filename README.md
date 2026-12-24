@@ -1,9 +1,12 @@
 # CueCoach
 
-A small 8-ball practice app for Android and iPhone. Set up any position on its own table and it
-shows where to aim, where the white ball makes contact and which pocket to use.
+A lightweight 8-ball pool helper and practice app for Android and iPhone. It can calculate shots on
+its built-in practice table, or detect the table and balls directly from 8 Ball Pool:
 
-It is a practice tool. It does not read, capture or draw over any other app or game.
+- **Android:** live transparent, touch-pass-through aim overlay over the game (using
+  `MediaProjection`, `SYSTEM_ALERT_WINDOW`, and optional `UsageStatsManager` auto-pause).
+- **iOS:** screenshot analyzer (**Scan shot**) with an adjustable-opacity aim overlay. *(iOS does
+  not allow persistent transparent pass-through overlays over third-party apps.)*
 
 | Android | iPhone |
 | --- | --- |
@@ -11,6 +14,7 @@ It is a practice tool. It does not read, capture or draw over any other app or g
 
 ## How it works
 
+### Practice table
 1. **Set the position.** Drag the white ball and the numbered balls. **Add ball** puts another on
    the table; drop a ball past the rail to remove it.
 2. **Read the shot.**
@@ -25,6 +29,23 @@ It is a practice tool. It does not read, capture or draw over any other app or g
 
 3. **Compare.** **Next shot** steps through the other options, easiest first, including
    one-cushion bank shots.
+
+### Live overlay (Android)
+1. Tap **Start overlay** in CueCoach. Grant **Display over other apps** and approve the
+   per-session screen capture prompt.
+2. Optionally grant **Usage access** so CueCoach hides automatically when you leave
+   `com.miniclip.eightballpool`.
+3. Controls in the app bar:
+   - **Toggle** switch — turn the overlay layer on or off without stopping capture.
+   - **Opacity** slider — adjust transparency from `10%` to `100%`.
+   - **Bubble** switch — show or hide a small draggable **ON/OFF + NEXT** pill over the game.
+   - The main guideline canvas uses `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE`, so all touches pass
+     straight through to the game.
+4. When the overlay is running, tapping the Quick Settings tile toggles it on/off.
+
+### Screenshot analyzer (iOS)
+1. Tap **Scan shot** and pick an 8 Ball Pool screenshot from Photos.
+2. Toggle **Overlay**, drag **Opacity** (`10%`–`100%`), and step through options with **Next shot**.
 
 | Bank shot, Android | Bank shot, iPhone |
 | --- | --- |
@@ -82,17 +103,20 @@ xcodebuild -project ios/CueCoach.xcodeproj -scheme CueCoach -destination 'generi
 
 | Path | What is there |
 | --- | --- |
-| `engine/` | Shot engine in Kotlin, with tests |
-| `app/` | Android app and Quick Settings tile |
-| `ios/Engine/` | The same engine in Swift, with tests in `ios/EngineTests/` |
-| `ios/App/`, `ios/Control/` | iPhone app and Control Center button |
+| `engine/` | Shot solver and zero-dependency `FrameDetector` in Kotlin, with tests |
+| `app/` | Android practice table, `OverlayService`, `GameDetector`, `OverlayPrefs`, and Quick Settings tile |
+| `ios/Engine/` | The same shot solver and `FrameDetector` in Swift, with tests in `ios/EngineTests/` |
+| `ios/App/`, `ios/Control/` | iPhone practice table, `ScreenshotAnalyzerView`, and Control Center button |
 
 ## Limits
 
 - No spin. The white ball's path assumes a stun shot, so follow and draw will differ.
 - Bank shots use ideal mirror angles and are estimates.
-- Every numbered ball is a candidate; it does not track solids, stripes or turn order.
-- The layout is not saved after the app is closed.
+- Every detected/numbered ball is treated as a candidate; it does not track solids, stripes or turn order.
+- `FrameDetector` expects a solid/gradient felt theme (blue, red, green, teal) with clear ball contrast; heavy UI popups, hands, or extreme brightness shifts can temporarily hide detections.
+- iOS blocks persistent transparent overlays over third-party apps; live overlay is Android-only.
+- Using live overlays in competitive online games may violate those games' Terms of Service.
+- The practice table layout is not saved after the app is closed.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version and
 [docs/releasing.md](docs/releasing.md) for how to publish one.
