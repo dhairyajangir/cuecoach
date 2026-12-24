@@ -96,3 +96,7 @@ xcodebuild -project ios/CueCoach.xcodeproj -scheme CueCoach -destination 'generi
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version and
 [docs/releasing.md](docs/releasing.md) for how to publish one.
+
+## License
+
+[MIT](LICENSE).
