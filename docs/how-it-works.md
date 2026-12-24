@@ -49,6 +49,18 @@ frames (~480 px wide):
    projects computed paths back through `TableBounds.toNormalized` to align the overlay over the
    screen or screenshot.
 
+## Live analysis modes
+- **Android (`OverlayService`):** Captures frames at ~7 FPS via `MediaProjection`, runs
+  `FrameDetector` + `ShotSolver` off the main thread, applies mild hysteresis smoothing so the
+  auto-selected best shot does not flicker on near-ties, and renders a non-touchable
+  (`FLAG_NOT_TOUCHABLE`) overlay aligned via `TableBounds`.
+- **iOS (`LiveCameraView`):** Captures live frames from `AVCaptureSession` (`360 px` wide
+  downsampled BGRA buffer), runs `FrameDetector` + `ShotSolver` on a background queue with the
+  same hysteresis smoothing, and draws the adjustable-opacity guide directly over the live camera
+  preview.
+- **OS sandbox constraint:** Neither Android nor iOS permits reading another app's pixels silently
+  without OS-level user consent (`MediaProjection` / `ReplayKit`).
+
 ## Two copies of the engine
 `engine/` (Kotlin) and `ios/Engine/` (Swift) implement the same shot rules, `FrameDetector`, and
 matching unit test suites. Change both together.

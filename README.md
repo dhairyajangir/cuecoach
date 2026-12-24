@@ -1,12 +1,14 @@
 # CueCoach
 
-A lightweight 8-ball pool helper and practice app for Android and iPhone. It can calculate shots on
-its built-in practice table, or detect the table and balls directly from 8 Ball Pool:
+A lightweight live 8-ball pool helper and practice app for Android and iPhone — no screenshots
+required.
 
-- **Android:** live transparent, touch-pass-through aim overlay over the game (using
-  `MediaProjection`, `SYSTEM_ALERT_WINDOW`, and optional `UsageStatsManager` auto-pause).
-- **iOS:** screenshot analyzer (**Scan shot**) with an adjustable-opacity aim overlay. *(iOS does
-  not allow persistent transparent pass-through overlays over third-party apps.)*
+- **Android:** live transparent, touch-pass-through aim overlay over the game (uses
+  `MediaProjection` for screen capture, `SYSTEM_ALERT_WINDOW` for overlay, and optional
+  `UsageStatsManager` auto-pause).
+- **iOS:** live real-time camera analyzer (**Live**, powered by `AVCaptureSession`) for reading a
+  pool table live without screenshots or screen sharing. *(iOS does not allow apps to read another
+  app's screen silently or draw persistent pass-through overlays over third-party apps.)*
 
 | Android | iPhone |
 | --- | --- |
@@ -45,9 +47,17 @@ its built-in practice table, or detect the table and balls directly from 8 Ball 
      straight through to the game.
 4. When the overlay is running, tapping the Quick Settings tile toggles it on/off.
 
-### Screenshot analyzer (iOS)
-1. Tap **Scan shot** and pick an 8 Ball Pool screenshot from Photos.
-2. Toggle **Overlay**, drag **Opacity** (`10%`–`100%`), and step through options with **Next shot**.
+### Live camera mode (iOS)
+1. Tap **Live** and allow camera access.
+2. Point the camera at a pool table (real or on another screen). CueCoach detects the table and
+   balls in real time (~7 FPS) and draws the best-shot guide with hysteresis smoothing.
+3. Toggle **Overlay**, drag **Opacity** (`10%`–`100%`), or tap **Alt** for another option.
+
+> **Why can't an app read another app's screen silently without permission?**
+> Both Android and iOS sandbox apps from reading another app's pixels without explicit user consent
+> (`MediaProjection` on Android, `ReplayKit` on iOS). On Android, granting the one-time per-session
+> `MediaProjection` prompt enables the live pass-through overlay directly on the game. On iOS,
+> **Live** uses the camera so there are no screenshots or screen-share prompts needed.
 
 | Bank shot, Android | Bank shot, iPhone |
 | --- | --- |

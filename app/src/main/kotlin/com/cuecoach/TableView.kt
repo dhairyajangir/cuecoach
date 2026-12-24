@@ -17,17 +17,16 @@ import com.cuecoach.engine.Table
 import com.cuecoach.engine.Vec
 import kotlin.math.min
 
-/** Structured HUD state emitted whenever the auto-selected shot changes. */
+/** Plain-language HUD summary emitted whenever the recommended shot changes. */
 data class ShotStatus(
-    val message: String,
-    val tier: String? = null,
-    val confidence: Int = 0,
+    val headline: String,
+    val detail: String = "",
 )
 
 /**
- * 2027-styled interactive practice table:
- * deep obsidian rails, glowing hairline trim, luminous auto-best shot trajectory,
- * ghost-ball crosshair reticle, and subtle 2nd-best preview.
+ * Refined billiard practice table grounded in real materials:
+ * matte walnut-slate rails, tournament emerald cloth, crisp chalk-white aim line,
+ * warm brass target path, and quiet dashed runner-up preview.
  */
 class TableView(context: Context) : View(context) {
     var onShotUpdated: (ShotStatus) -> Unit = {}
@@ -90,7 +89,7 @@ class TableView(context: Context) : View(context) {
     private fun solve() {
         numbers = balls.keys.toList()
         shots = ShotSolver.solve(cue, balls.values.toList())
-        selected = 0 // Always auto-picks the highest-scoring best shot.
+        selected = 0
         report()
         invalidate()
     }
@@ -102,9 +101,9 @@ class TableView(context: Context) : View(context) {
                 balls.isEmpty() -> ShotStatus(context.getString(R.string.no_balls))
                 shot == null -> ShotStatus(context.getString(R.string.no_shot))
                 else -> {
-                    val autoTag = if (selected == 0) "AUTO" else "${selected + 1}/${shots.size}"
-                    val msg = "$autoTag · Ball ${numbers[shot.ballIndex]} → ${shot.pocket.name} · ${shot.advice}"
-                    ShotStatus(msg, shot.tier, shot.confidence)
+                    val headline = "Ball ${numbers[shot.ballIndex]} to ${shot.pocket.name}"
+                    val detail = "${shot.advice} · ${shot.confidence}% likely"
+                    ShotStatus(headline, detail)
                 }
             },
         )
@@ -182,13 +181,9 @@ class TableView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         drawTable(canvas)
-
-        // Subtle runner-up preview so the user sees why the auto-picked shot wins.
         if (shots.size > 1) {
-            val runnerUpIndex = if (selected == 0) 1 else 0
-            drawRunnerUp(canvas, shots[runnerUpIndex])
+            drawRunnerUp(canvas, shots[if (selected == 0) 1 else 0])
         }
-
         shots.getOrNull(selected)?.let { drawShot(canvas, it) }
         drawBall(canvas, cue, 0)
         balls.forEach { (number, position) -> drawBall(canvas, position, number) }
@@ -218,45 +213,48 @@ class TableView(context: Context) : View(context) {
         val r = sx(Table.WIDTH)
         val b = sy(Table.HEIGHT)
 
-        // Outer glass-carbon rail frame.
+        // Subtle table drop shadow.
+        canvas.drawRoundRect(
+            l - rail, t - rail + rail * 0.14f, r + rail, b + rail + rail * 0.14f,
+            rail * 0.85f, rail * 0.85f, fill(Color.argb(110, 0, 0, 0)),
+        )
+
+        // Matte walnut-slate rail frame.
         paint.style = Paint.Style.FILL
         paint.shader = LinearGradient(
             l - rail, t - rail, r + rail, b + rail,
-            Color.rgb(24, 34, 54), Color.rgb(11, 16, 28), Shader.TileMode.CLAMP,
+            Color.rgb(42, 35, 31), Color.rgb(24, 20, 18), Shader.TileMode.CLAMP,
         )
-        canvas.drawRoundRect(l - rail, t - rail, r + rail, b + rail, rail * 0.9f, rail * 0.9f, paint)
+        canvas.drawRoundRect(l - rail, t - rail, r + rail, b + rail, rail * 0.85f, rail * 0.85f, paint)
         paint.shader = null
 
-        // Luminous outer hairline border.
-        stroke(Color.argb(90, 56, 232, 255), 5f)
-        canvas.drawRoundRect(l - rail, t - rail, r + rail, b + rail, rail * 0.9f, rail * 0.9f, paint)
+        stroke(Color.argb(38, 255, 255, 255), 3.5f)
+        canvas.drawRoundRect(l - rail, t - rail, r + rail, b + rail, rail * 0.85f, rail * 0.85f, paint)
 
-        // Ambient emerald-teal felt with soft overhead light falloff.
+        // Tournament emerald cloth with natural overhead falloff.
         paint.style = Paint.Style.FILL
         paint.shader = RadialGradient(
             (l + r) / 2f, (t + b) / 2f, (r - l) * 0.62f,
-            Color.rgb(20, 122, 98), Color.rgb(10, 62, 56), Shader.TileMode.CLAMP,
+            Color.rgb(24, 110, 86), Color.rgb(15, 76, 62), Shader.TileMode.CLAMP,
         )
         canvas.drawRect(l, t, r, b, paint)
         paint.shader = null
 
-        // Inner cushion hairline glow.
-        stroke(Color.argb(75, 255, 255, 255), 4f)
+        stroke(Color.argb(46, 0, 0, 0), 6f)
         canvas.drawRect(l, t, r, b, paint)
 
-        // Subtle headstring line for spatial reference.
-        stroke(Color.argb(38, 255, 255, 255), 3f)
+        // Quiet headstring line.
+        stroke(Color.argb(32, 255, 255, 255), 2.5f)
         val headX = sx(Table.WIDTH * 0.25)
         canvas.drawLine(headX, t, headX, b, paint)
 
-        // Pockets with subtle glowing rims.
+        // Recessed pockets.
         for (pocket in Table.pockets) {
             val px = sx(pocket.target.x)
             val py = sy(pocket.target.y)
             val pr = Table.CAPTURE_RADIUS.toFloat() * scale
-            canvas.drawCircle(px, py, pr * 1.12f, fill(Color.argb(85, 0, 0, 0)))
-            canvas.drawCircle(px, py, pr, fill(Color.rgb(7, 10, 16)))
-            stroke(Color.argb(70, 56, 232, 255), 3.5f)
+            canvas.drawCircle(px, py, pr, fill(Color.rgb(9, 10, 12)))
+            stroke(Color.argb(40, 255, 255, 255), 2.5f)
             canvas.drawCircle(px, py, pr, paint)
         }
     }
@@ -265,8 +263,8 @@ class TableView(context: Context) : View(context) {
         canvas.drawLine(sx(from.x), sy(from.y), sx(to.x), sy(to.y), paint)
 
     private fun drawRunnerUp(canvas: Canvas, shot: Shot) {
-        stroke(Color.argb(58, 255, 255, 255), 5f).pathEffect =
-            DashPathEffect(floatArrayOf(18f * scale, 22f * scale), 0f)
+        stroke(Color.argb(52, 255, 255, 255), 4f).pathEffect =
+            DashPathEffect(floatArrayOf(16f * scale, 22f * scale), 0f)
         line(canvas, cue, shot.ghost)
         path.rewind()
         shot.objectPath.forEachIndexed { i, p ->
@@ -279,52 +277,37 @@ class TableView(context: Context) : View(context) {
         val radius = Table.BALL_RADIUS.toFloat() * scale
         val aim = (shot.ghost - cue).unit()
 
-        // Cue stick guide behind white ball (glow + core).
-        stroke(Color.argb(70, 255, 198, 120), 34f)
-        line(canvas, cue - aim * 60.0, cue - aim * 540.0)
-        stroke(Color.rgb(225, 178, 114), 16f)
+        // Natural maple cue stick silhouette.
+        stroke(Color.rgb(198, 154, 98), 16f)
         line(canvas, cue - aim * 60.0, cue - aim * 540.0)
 
-        // Glowing aim line from white ball to ghost-ball contact reticle.
-        stroke(Color.argb(75, 56, 232, 255), 22f)
+        // Crisp chalk-white aim line & ghost-ball ring.
+        stroke(Color.rgb(245, 247, 250), 6.5f)
         line(canvas, cue, shot.ghost)
-        stroke(Color.WHITE, 7.5f)
-        line(canvas, cue, shot.ghost)
-
-        // Ghost-ball ring + subtle crosshair.
         val gx = sx(shot.ghost.x)
         val gy = sy(shot.ghost.y)
-        stroke(Color.argb(95, 56, 232, 255), 16f)
+        stroke(Color.argb(225, 245, 247, 250), 5.5f)
         canvas.drawCircle(gx, gy, radius, paint)
-        stroke(Color.WHITE, 6.5f)
-        canvas.drawCircle(gx, gy, radius, paint)
-        stroke(Color.argb(180, 56, 232, 255), 4f)
-        canvas.drawLine(gx - radius * 0.45f, gy, gx + radius * 0.45f, gy, paint)
-        canvas.drawLine(gx, gy - radius * 0.45f, gx, gy + radius * 0.45f, paint)
+        canvas.drawCircle(gx, gy, radius * 0.14f, fill(Color.argb(220, 245, 247, 250)))
 
-        // Object ball path to pocket (glow + crisp gold core).
+        // Warm brass object-ball path & pocket ring.
+        val pathColor = if (shot.scratchRisk) GlassUi.ACCENT_DANGER else GlassUi.ACCENT_BRASS
         path.rewind()
         shot.objectPath.forEachIndexed { i, p ->
             if (i == 0) path.moveTo(sx(p.x), sy(p.y)) else path.lineTo(sx(p.x), sy(p.y))
         }
-        val mainColor = if (shot.scratchRisk) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_GOLD
-        stroke(Color.argb(80, Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor)), 22f)
-        canvas.drawPath(path, paint)
-        stroke(mainColor, 7.5f)
+        stroke(pathColor, 6.5f)
         canvas.drawPath(path, paint)
 
-        // Target pocket lock ring.
         val px = sx(shot.pocket.target.x)
         val py = sy(shot.pocket.target.y)
         val pr = Table.CAPTURE_RADIUS.toFloat() * scale
-        stroke(Color.argb(90, Color.red(mainColor), Color.green(mainColor), Color.blue(mainColor)), 18f)
-        canvas.drawCircle(px, py, pr * 1.15f, paint)
-        stroke(mainColor, 7f)
-        canvas.drawCircle(px, py, pr * 1.05f, paint)
+        stroke(pathColor, 6f)
+        canvas.drawCircle(px, py, pr * 1.06f, paint)
 
-        // Dashed cue path after contact.
-        val after = if (shot.scratchRisk) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_CYAN
-        stroke(after, 6.5f).pathEffect = DashPathEffect(floatArrayOf(28f * scale, 26f * scale), 0f)
+        // Quiet dashed cue leave path.
+        val after = if (shot.scratchRisk) GlassUi.ACCENT_DANGER else Color.argb(170, 225, 232, 242)
+        stroke(after, 5f).pathEffect = DashPathEffect(floatArrayOf(24f * scale, 24f * scale), 0f)
         line(canvas, shot.cuePathAfter.first(), shot.cuePathAfter.last())
     }
 
@@ -333,30 +316,27 @@ class TableView(context: Context) : View(context) {
         val y = sy(position.y)
         val radius = Table.BALL_RADIUS.toFloat() * scale
 
-        // Soft contact shadow.
-        canvas.drawCircle(x + radius * 0.14f, y + radius * 0.18f, radius * 1.02f, fill(Color.argb(115, 0, 0, 0)))
+        canvas.drawCircle(x + radius * 0.12f, y + radius * 0.16f, radius * 1.01f, fill(Color.argb(105, 0, 0, 0)))
 
         if (number == 0) {
-            canvas.drawCircle(x, y, radius, fill(Color.WHITE))
-            canvas.drawCircle(x - radius * 0.28f, y - radius * 0.28f, radius * 0.26f, fill(Color.argb(190, 255, 255, 255)))
-            stroke(Color.argb(90, 56, 232, 255), 3f)
-            canvas.drawCircle(x, y, radius, paint)
+            canvas.drawCircle(x, y, radius, fill(Color.rgb(248, 248, 244)))
+            canvas.drawCircle(x - radius * 0.28f, y - radius * 0.28f, radius * 0.24f, fill(Color.argb(180, 255, 255, 255)))
             return
         }
         val color = BALL_COLORS[(number - 1) % 8]
         val striped = number > 8
-        canvas.drawCircle(x, y, radius, fill(if (striped) Color.WHITE else color))
+        canvas.drawCircle(x, y, radius, fill(if (striped) Color.rgb(248, 248, 244) else color))
         if (striped) {
             canvas.save()
             canvas.clipRect(x - radius, y - radius * 0.6f, x + radius, y + radius * 0.6f)
             canvas.drawCircle(x, y, radius, fill(color))
             canvas.restore()
         }
-        canvas.drawCircle(x, y, radius * 0.64f, fill(Color.WHITE))
-        fill(Color.rgb(16, 20, 28)).textAlign = Paint.Align.CENTER
-        paint.textSize = radius * 0.96f
+        canvas.drawCircle(x, y, radius * 0.64f, fill(Color.rgb(248, 248, 244)))
+        fill(Color.rgb(20, 22, 26)).textAlign = Paint.Align.CENTER
+        paint.textSize = radius * 0.94f
         canvas.drawText(number.toString(), x, y + radius * 0.34f, paint)
-        canvas.drawCircle(x - radius * 0.28f, y - radius * 0.32f, radius * 0.20f, fill(Color.argb(135, 255, 255, 255)))
+        canvas.drawCircle(x - radius * 0.28f, y - radius * 0.32f, radius * 0.18f, fill(Color.argb(120, 255, 255, 255)))
     }
 
     private companion object {
@@ -364,14 +344,14 @@ class TableView(context: Context) : View(context) {
         const val GRAB_RADIUS = 92.0
 
         val BALL_COLORS = intArrayOf(
-            Color.rgb(250, 198, 22),
-            Color.rgb(32, 102, 228),
-            Color.rgb(222, 48, 56),
-            Color.rgb(132, 58, 192),
-            Color.rgb(245, 124, 32),
-            Color.rgb(24, 152, 74),
-            Color.rgb(154, 42, 58),
-            Color.rgb(22, 24, 30),
+            Color.rgb(232, 184, 34),
+            Color.rgb(34, 88, 178),
+            Color.rgb(198, 52, 54),
+            Color.rgb(106, 56, 148),
+            Color.rgb(224, 114, 42),
+            Color.rgb(28, 122, 68),
+            Color.rgb(128, 42, 52),
+            Color.rgb(22, 24, 28),
         )
     }
 }

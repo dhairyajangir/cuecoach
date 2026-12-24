@@ -2,9 +2,9 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// 2027 glassmorphic screenshot analyzer for iOS.
-/// Automatically detects the table & cue ball, ranks the best shot, and draws a luminous
-/// adjustable-opacity aim overlay directly on top of the imported screenshot.
+/// Calm, material-grounded screenshot analyzer for iOS.
+/// Automatically detects the table & cue ball, ranks the best shot, and draws an
+/// adjustable-opacity aim guide over the imported screenshot.
 struct ScreenshotAnalyzerView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -14,111 +14,67 @@ struct ScreenshotAnalyzerView: View {
     @State private var shots: [Shot] = []
     @State private var shotIndex = 0
     @State private var showOverlay = true
-    @State private var overlayOpacity: Double = 0.82
-    @State private var statusText = "Import an 8 Ball Pool screenshot for automatic shot analysis."
+    @State private var overlayOpacity: Double = 0.85
+    @State private var headline = "Scan a screenshot"
+    @State private var detail = "Pick an 8 Ball Pool screenshot to see the best shot."
 
-    private func tierColor(_ tier: String) -> Color {
-        switch tier {
-        case "EASY": Color(red: 52/255, green: 211/255, blue: 153/255)
-        case "CLEAN": Color(red: 56/255, green: 232/255, blue: 255/255)
-        case "BANK": Color(red: 255/255, green: 214/255, blue: 70/255)
-        case "RISKY": Color(red: 255/255, green: 92/255, blue: 112/255)
-        default: Color(red: 180/255, green: 150/255, blue: 255/255)
-        }
-    }
+    private static let brass = Color(red: 226/255, green: 185/255, blue: 111/255)
+    private static let danger = Color(red: 224/255, green: 108/255, blue: 117/255)
 
     var body: some View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 6/255, green: 10/255, blue: 22/255),
-                    Color(red: 11/255, green: 19/255, blue: 39/255),
-                    Color(red: 6/255, green: 20/255, blue: 32/255),
+                    Color(red: 14/255, green: 17/255, blue: 22/255),
+                    Color(red: 20/255, green: 24/255, blue: 32/255),
                 ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: .top,
+                endPoint: .bottom
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 8) {
-                // Floating glass header controls.
+            VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     GlassPillButton("Close") { dismiss() }
 
-                    PhotosPicker(selection: $selectedItem, matching: .images) {
-                        Label("Pick screenshot", systemImage: "photo")
-                            .font(.caption.bold())
-                            .foregroundStyle(Color(red: 6/255, green: 12/255, blue: 22/255))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(
-                                LinearGradient(
-                                    colors: [
-                                        Color(red: 56/255, green: 232/255, blue: 255/255),
-                                        Color(red: 52/255, green: 211/255, blue: 153/255),
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                ),
-                                in: Capsule()
-                            )
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(headline)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color(red: 245/255, green: 247/255, blue: 250/255))
+                            .lineLimit(1)
+                        if !detail.isEmpty {
+                            Text(detail)
+                                .font(.caption)
+                                .foregroundStyle(Color(red: 200/255, green: 208/255, blue: 220/255).opacity(0.76))
+                                .lineLimit(1)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Toggle("Overlay", isOn: $showOverlay)
-                        .font(.caption.weight(.medium))
-                        .tint(Color(red: 56/255, green: 232/255, blue: 255/255))
-                        .fixedSize()
-
-                    HStack(spacing: 6) {
-                        Text("\(Int(overlayOpacity * 100))%")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.8))
-                        Slider(value: $overlayOpacity, in: 0.1...1.0)
-                            .tint(Color(red: 56/255, green: 232/255, blue: 255/255))
-                            .frame(maxWidth: 120)
+                    PhotosPicker(selection: $selectedItem, matching: .images) {
+                        Text("Pick image")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(red: 16/255, green: 14/255, blue: 10/255))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 7)
+                            .background(Self.brass, in: Capsule())
                     }
 
                     if !shots.isEmpty {
-                        GlassPillButton("Alt shot") {
+                        GlassPillButton("Alt") {
                             shotIndex = (shotIndex + 1) % shots.count
                             updateStatus()
                         }
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(.white.opacity(0.18), lineWidth: 1)
-                )
-                .padding(.horizontal, 10)
-
-                // Auto-coaching status pill.
-                HStack(spacing: 8) {
-                    if let shot = currentShot {
-                        let color = tierColor(shot.tier)
-                        Text(shot.tier)
-                            .font(.caption2.bold())
-                            .tracking(0.8)
-                            .foregroundStyle(color)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3)
-                            .background(color.opacity(0.18), in: Capsule())
-                            .overlay(Capsule().stroke(color.opacity(0.75), lineWidth: 1))
-
-                        Text("\(shot.confidence)%")
-                            .font(.caption.monospacedDigit().bold())
-                    }
-                    Text(statusText)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(1)
-                }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 5)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(.white.opacity(0.11), lineWidth: 1)
+                )
+                .padding(.horizontal, 12)
 
                 GeometryReader { geo in
                     ZStack {
@@ -128,7 +84,7 @@ struct ScreenshotAnalyzerView: View {
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: fit.width, height: fit.height)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .position(x: fit.midX, y: fit.midY)
 
                             if showOverlay, let detected, let shot = currentShot {
@@ -145,12 +101,32 @@ struct ScreenshotAnalyzerView: View {
                             ContentUnavailableView(
                                 "No screenshot selected",
                                 systemImage: "viewfinder",
-                                description: Text("Pick a screenshot from 8 Ball Pool to get an automatic best-shot guide.")
+                                description: Text("Pick a screenshot from 8 Ball Pool to see the best shot.")
                             )
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+
+                // Bottom frosted opacity & toggle dock.
+                HStack(spacing: 14) {
+                    Toggle("Overlay", isOn: $showOverlay)
+                        .font(.caption.weight(.medium))
+                        .tint(Self.brass)
+                        .fixedSize()
+
+                    Text("Opacity \(Int(overlayOpacity * 100))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(Color(red: 200/255, green: 208/255, blue: 220/255).opacity(0.8))
+
+                    Slider(value: $overlayOpacity, in: 0.1...1.0)
+                        .tint(Self.brass)
+                        .frame(maxWidth: 220)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.11), lineWidth: 1))
             }
             .padding(.vertical, 8)
         }
@@ -173,7 +149,8 @@ struct ScreenshotAnalyzerView: View {
     private func loadAndAnalyze(_ item: PhotosPickerItem) async {
         guard let data = try? await item.loadTransferable(type: Data.self),
               let uiImage = UIImage(data: data) else {
-            statusText = "Could not load image."
+            headline = "Could not load image"
+            detail = ""
             return
         }
         image = uiImage
@@ -181,7 +158,8 @@ struct ScreenshotAnalyzerView: View {
             detected = nil
             shots = []
             shotIndex = 0
-            statusText = "No pool table or cue ball detected in this image."
+            headline = "No pool table found"
+            detail = "Try a full-screen screenshot of the table."
             return
         }
         detected = result
@@ -193,11 +171,12 @@ struct ScreenshotAnalyzerView: View {
     private func updateStatus() {
         guard let detected else { return }
         guard let shot = currentShot else {
-            statusText = "Detected \(detected.balls.count) object ball(s), no clear shot found."
+            headline = "No clear shot found"
+            detail = "Detected \(detected.balls.count) object ball(s)."
             return
         }
-        let tag = shotIndex == 0 ? "AUTO" : "\(shotIndex + 1)/\(shots.count)"
-        statusText = "\(tag) · \(shot.pocket.name) · \(shot.advice)"
+        headline = "Aim to \(shot.pocket.name)"
+        detail = "\(shot.advice) · \(shot.confidence)% likely"
     }
 
     private func analyze(_ image: UIImage) -> DetectedTable? {
@@ -240,11 +219,11 @@ struct ScreenshotAnalyzerView: View {
             let n = bounds.toNormalized(tablePoint)
             return CGPoint(x: rect.minX + n.x * rect.width, y: rect.minY + n.y * rect.height)
         }
-        let style = StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 8])
+        let style = StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [6, 8])
         var aim = Path()
         aim.move(to: pt(detected.cue))
         aim.addLine(to: pt(shot.ghost))
-        ctx.stroke(aim, with: .color(.white.opacity(0.28)), style: style)
+        ctx.stroke(aim, with: .color(.white.opacity(0.24)), style: style)
     }
 
     private func drawOverlay(ctx: GraphicsContext, rect: CGRect, detected: DetectedTable, shot: Shot) {
@@ -254,10 +233,10 @@ struct ScreenshotAnalyzerView: View {
             return CGPoint(x: rect.minX + n.x * rect.width, y: rect.minY + n.y * rect.height)
         }
 
-        let cyan = Color(red: 56/255, green: 232/255, blue: 255/255)
-        let gold = shot.scratchRisk ? Color(red: 255/255, green: 92/255, blue: 112/255) : Color(red: 255/255, green: 214/255, blue: 70/255)
+        let chalk = Color(red: 245/255, green: 247/255, blue: 250/255)
+        let accent = shot.scratchRisk ? Self.danger : Self.brass
         let ballR = CGFloat(bounds.height * (Table.ballRadius / Table.height)) * rect.height
-        let lineW = max(2.5, ballR * 0.24)
+        let lineW = max(2.2, ballR * 0.22)
 
         let tableRect = CGRect(
             x: rect.minX + bounds.left * rect.width,
@@ -265,53 +244,45 @@ struct ScreenshotAnalyzerView: View {
             width: bounds.width * rect.width,
             height: bounds.height * rect.height
         )
-        ctx.stroke(Path(tableRect), with: .color(cyan.opacity(0.45)), lineWidth: max(1.5, lineW * 0.5))
+        ctx.stroke(Path(tableRect), with: .color(.white.opacity(0.28)), lineWidth: 1.2)
 
-        // Cue stick alignment glow + core.
         let aim = (shot.ghost - detected.cue).unit
         var stick = Path()
         stick.move(to: pt(detected.cue - aim * 60))
         stick.addLine(to: pt(detected.cue - aim * 540))
-        ctx.stroke(stick, with: .color(Color(red: 255/255, green: 198/255, blue: 120/255).opacity(0.32)),
-                   style: StrokeStyle(lineWidth: lineW * 3.0, lineCap: .round))
-        ctx.stroke(stick, with: .color(Color(red: 225/255, green: 178/255, blue: 114/255)),
-                   style: StrokeStyle(lineWidth: lineW * 1.8, lineCap: .round))
+        ctx.stroke(stick, with: .color(Color(red: 198/255, green: 154/255, blue: 98/255)),
+                   style: StrokeStyle(lineWidth: lineW * 1.7, lineCap: .round))
 
-        // Cue -> ghost ball glowing line + crosshair.
         var aimPath = Path()
         aimPath.move(to: pt(detected.cue))
         aimPath.addLine(to: pt(shot.ghost))
-        ctx.stroke(aimPath, with: .color(cyan.opacity(0.34)), style: StrokeStyle(lineWidth: lineW * 2.6, lineCap: .round))
-        ctx.stroke(aimPath, with: .color(.white), style: StrokeStyle(lineWidth: lineW, lineCap: .round))
+        ctx.stroke(aimPath, with: .color(chalk), style: StrokeStyle(lineWidth: lineW, lineCap: .round))
 
         let g = pt(shot.ghost)
         let gRect = CGRect(x: g.x - ballR, y: g.y - ballR, width: ballR * 2, height: ballR * 2)
-        ctx.stroke(Path(ellipseIn: gRect), with: .color(cyan.opacity(0.40)), lineWidth: lineW * 2.2)
-        ctx.stroke(Path(ellipseIn: gRect), with: .color(.white), lineWidth: lineW)
+        ctx.stroke(Path(ellipseIn: gRect), with: .color(chalk.opacity(0.92)), lineWidth: lineW)
+        let dotR = max(2, ballR * 0.14)
+        ctx.fill(Path(ellipseIn: CGRect(x: g.x - dotR, y: g.y - dotR, width: dotR * 2, height: dotR * 2)), with: .color(chalk))
 
-        // Object ball -> pocket glowing path.
         var objPath = Path()
         for (i, p) in shot.objectPath.enumerated() {
             if i == 0 { objPath.move(to: pt(p)) } else { objPath.addLine(to: pt(p)) }
         }
-        ctx.stroke(objPath, with: .color(gold.opacity(0.34)), style: StrokeStyle(lineWidth: lineW * 2.6, lineCap: .round))
-        ctx.stroke(objPath, with: .color(gold), style: StrokeStyle(lineWidth: lineW, lineCap: .round))
+        ctx.stroke(objPath, with: .color(accent), style: StrokeStyle(lineWidth: lineW, lineCap: .round))
 
         let pk = pt(shot.pocket.target)
         let pkR = CGFloat(bounds.height * (Table.captureRadius / Table.height)) * rect.height
         let pkRect = CGRect(x: pk.x - pkR, y: pk.y - pkR, width: pkR * 2, height: pkR * 2)
-        ctx.stroke(Path(ellipseIn: pkRect), with: .color(gold.opacity(0.36)), lineWidth: lineW * 2.2)
-        ctx.stroke(Path(ellipseIn: pkRect), with: .color(gold), lineWidth: lineW)
+        ctx.stroke(Path(ellipseIn: pkRect), with: .color(accent), lineWidth: lineW)
 
-        // Dashed cue path after contact.
         if let first = shot.cuePathAfter.first, let last = shot.cuePathAfter.last {
             var after = Path()
             after.move(to: pt(first))
             after.addLine(to: pt(last))
             ctx.stroke(
                 after,
-                with: .color(shot.scratchRisk ? Color(red: 255/255, green: 92/255, blue: 112/255) : cyan),
-                style: StrokeStyle(lineWidth: lineW * 0.9, lineCap: .round, dash: [ballR * 1.1, ballR * 0.9])
+                with: .color(shot.scratchRisk ? Self.danger : Color(red: 225/255, green: 232/255, blue: 242/255).opacity(0.72)),
+                style: StrokeStyle(lineWidth: lineW * 0.85, lineCap: .round, dash: [ballR * 1.0, ballR * 0.9])
             )
         }
     }

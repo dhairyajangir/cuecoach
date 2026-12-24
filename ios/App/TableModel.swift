@@ -18,11 +18,19 @@ final class TableModel {
     }
     var isAutoBest: Bool { selected == 0 && !shots.isEmpty }
 
+    var headline: String {
+        if balls.isEmpty { return "Add a ball to begin" }
+        guard let shot else { return "No clear shot from here" }
+        return "Ball \(balls[shot.ballIndex].number) to \(shot.pocket.name)"
+    }
+
+    var detail: String {
+        guard let shot else { return "" }
+        return "\(shot.advice) · \(shot.confidence)% likely"
+    }
+
     var summary: String {
-        if balls.isEmpty { return "Add a ball to see a shot." }
-        guard let shot else { return "No clear shot from here. Move a ball." }
-        let tag = isAutoBest ? "AUTO" : "\(selected + 1)/\(shots.count)"
-        return "\(tag) · Ball \(balls[shot.ballIndex].number) → \(shot.pocket.name) · \(shot.advice)"
+        detail.isEmpty ? headline : "\(headline) — \(detail)"
     }
 
     func reset() {

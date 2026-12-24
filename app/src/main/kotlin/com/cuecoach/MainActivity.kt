@@ -29,62 +29,47 @@ class MainActivity : Activity() {
     private lateinit var table: TableView
     private lateinit var prefs: OverlayPrefs
     private lateinit var overlayBtn: Button
-    private lateinit var tierChip: TextView
-    private lateinit var confidenceChip: TextView
-    private lateinit var infoText: TextView
+    private lateinit var headlineText: TextView
+    private lateinit var detailText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = OverlayPrefs(this)
 
-        val padH = GlassUi.dp(this, 12f).toInt()
-        val padV = GlassUi.dp(this, 6f).toInt()
+        val padH = GlassUi.dp(this, 14f).toInt()
+        val padV = GlassUi.dp(this, 8f).toInt()
 
-        tierChip = TextView(this).apply {
-            textSize = 11f
+        headlineText = TextView(this).apply {
+            setTextColor(GlassUi.TEXT_PRIMARY)
+            textSize = 14f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            letterSpacing = 0.08f
-            setPadding(GlassUi.dp(context, 10f).toInt(), GlassUi.dp(context, 4f).toInt(), GlassUi.dp(context, 10f).toInt(), GlassUi.dp(context, 4f).toInt())
+            maxLines = 1
         }
 
-        confidenceChip = TextView(this).apply {
-            setTextColor(GlassUi.TEXT_PRIMARY)
+        detailText = TextView(this).apply {
+            setTextColor(GlassUi.TEXT_MUTED)
             textSize = 12f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setPadding(GlassUi.dp(context, 8f).toInt(), 0, GlassUi.dp(context, 8f).toInt(), 0)
+            maxLines = 1
         }
 
-        infoText = TextView(this).apply {
-            setTextColor(GlassUi.TEXT_PRIMARY)
-            textSize = 13f
-            maxLines = 2
-            setPadding(GlassUi.dp(context, 6f).toInt(), 0, GlassUi.dp(context, 10f).toInt(), 0)
+        val infoStack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(headlineText)
+            addView(detailText)
         }
 
         table = TableView(this)
         table.onShotUpdated = { status ->
-            infoText.text = status.message
-            if (status.tier != null) {
-                val (bg, fg) = GlassUi.tierBadge(this, status.tier)
-                tierChip.text = status.tier
-                tierChip.background = bg
-                tierChip.setTextColor(fg)
-                tierChip.visibility = TextView.VISIBLE
-                confidenceChip.text = "${status.confidence}%"
-                confidenceChip.visibility = TextView.VISIBLE
-            } else {
-                tierChip.visibility = TextView.GONE
-                confidenceChip.visibility = TextView.GONE
-            }
+            headlineText.text = status.headline
+            detailText.text = status.detail
+            detailText.visibility = if (status.detail.isEmpty()) TextView.GONE else TextView.VISIBLE
         }
 
         val topBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = GlassUi.glassCard(this@MainActivity, radiusDp = 16f, fillAlpha = 42)
+            background = GlassUi.glassCard(this@MainActivity, radiusDp = 16f, fillAlpha = 16)
             setPadding(padH, padV, padH, padV)
-            addView(tierChip)
-            addView(confidenceChip)
-            addView(infoText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(infoStack, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(pillButton(R.string.next_shot) { table.nextShot() })
             addView(pillButton(R.string.add_ball) { table.addBall() })
             addView(pillButton(R.string.reset) { table.reset() })
@@ -93,7 +78,8 @@ class MainActivity : Activity() {
 
         overlayBtn = pillButton(
             if (OverlayService.isRunning) R.string.overlay_stop else R.string.overlay_start,
-            accentColor = if (OverlayService.isRunning) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_EMERALD,
+            primary = !OverlayService.isRunning,
+            danger = OverlayService.isRunning,
         ) {
             toggleOverlayService()
         }
@@ -101,16 +87,15 @@ class MainActivity : Activity() {
         val opacityLabel = TextView(this).apply {
             setTextColor(GlassUi.TEXT_MUTED)
             textSize = 12f
-            typeface = Typeface.MONOSPACE
             text = "${getString(R.string.overlay_opacity)} ${(prefs.opacity * 100).toInt()}%"
-            setPadding(GlassUi.dp(context, 12f).toInt(), 0, GlassUi.dp(context, 6f).toInt(), 0)
+            setPadding(GlassUi.dp(context, 14f).toInt(), 0, GlassUi.dp(context, 6f).toInt(), 0)
         }
 
         val opacityBar = SeekBar(this).apply {
             max = 90
             progress = ((prefs.opacity - 0.1f) * 100f).toInt().coerceIn(0, 90)
-            progressTintList = ColorStateList.valueOf(GlassUi.ACCENT_CYAN)
-            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            progressTintList = ColorStateList.valueOf(GlassUi.ACCENT_BRASS)
+            thumbTintList = ColorStateList.valueOf(GlassUi.TEXT_PRIMARY)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val value = (10 + progress) / 100f
@@ -128,9 +113,9 @@ class MainActivity : Activity() {
             setTextColor(GlassUi.TEXT_PRIMARY)
             textSize = 12f
             isChecked = prefs.enabled
-            thumbTintList = ColorStateList.valueOf(Color.WHITE)
-            trackTintList = ColorStateList.valueOf(Color.argb(140, 56, 232, 255))
-            setPadding(GlassUi.dp(context, 10f).toInt(), 0, 0, 0)
+            thumbTintList = ColorStateList.valueOf(GlassUi.TEXT_PRIMARY)
+            trackTintList = ColorStateList.valueOf(Color.argb(120, 226, 185, 111))
+            setPadding(GlassUi.dp(context, 12f).toInt(), 0, 0, 0)
             setOnCheckedChangeListener { _, checked ->
                 prefs.enabled = checked
                 notifyOverlayRefresh()
@@ -142,9 +127,9 @@ class MainActivity : Activity() {
             setTextColor(GlassUi.TEXT_PRIMARY)
             textSize = 12f
             isChecked = prefs.showMiniBubble
-            thumbTintList = ColorStateList.valueOf(Color.WHITE)
-            trackTintList = ColorStateList.valueOf(Color.argb(140, 52, 211, 153))
-            setPadding(GlassUi.dp(context, 10f).toInt(), 0, 0, 0)
+            thumbTintList = ColorStateList.valueOf(GlassUi.TEXT_PRIMARY)
+            trackTintList = ColorStateList.valueOf(Color.argb(90, 255, 255, 255))
+            setPadding(GlassUi.dp(context, 12f).toInt(), 0, 0, 0)
             setOnCheckedChangeListener { _, checked ->
                 prefs.showMiniBubble = checked
                 notifyOverlayRefresh()
@@ -153,7 +138,7 @@ class MainActivity : Activity() {
 
         val overlayBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = GlassUi.glassCard(this@MainActivity, radiusDp = 16f, fillAlpha = 34)
+            background = GlassUi.glassCard(this@MainActivity, radiusDp = 16f, fillAlpha = 14)
             setPadding(padH, padV, padH, padV)
             addView(overlayBtn)
             addView(enabledSwitch)
@@ -165,7 +150,7 @@ class MainActivity : Activity() {
             })
         }
 
-        val gap = GlassUi.dp(this, 6f).toInt()
+        val gap = GlassUi.dp(this, 8f).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GlassUi.ambientBackground()
@@ -194,17 +179,14 @@ class MainActivity : Activity() {
     private fun refreshOverlayButton() {
         val running = OverlayService.isRunning
         overlayBtn.setText(if (running) R.string.overlay_stop else R.string.overlay_start)
-        overlayBtn.background = GlassUi.glassPill(
-            this,
-            accentColor = if (running) GlassUi.ACCENT_CORAL else GlassUi.ACCENT_EMERALD,
-        )
+        overlayBtn.setTextColor(if (running) Color.rgb(18, 12, 12) else Color.rgb(16, 14, 10))
+        overlayBtn.background = GlassUi.glassPill(this, primary = !running, danger = running)
     }
 
     private fun toggleOverlayService() {
         if (OverlayService.isRunning) {
             startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_STOP))
-            overlayBtn.setText(R.string.overlay_start)
-            overlayBtn.background = GlassUi.glassPill(this, accentColor = GlassUi.ACCENT_EMERALD)
+            refreshOverlayButton()
             return
         }
         if (!Settings.canDrawOverlays(this)) {
@@ -230,7 +212,8 @@ class MainActivity : Activity() {
             }
             startForegroundService(intent)
             overlayBtn.setText(R.string.overlay_stop)
-            overlayBtn.background = GlassUi.glassPill(this, accentColor = GlassUi.ACCENT_CORAL)
+            overlayBtn.setTextColor(Color.rgb(18, 12, 12))
+            overlayBtn.background = GlassUi.glassPill(this, danger = true)
         }
     }
 
@@ -240,18 +223,24 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun pillButton(label: Int, accentColor: Int? = null, onClick: () -> Unit) = Button(this).apply {
+    private fun pillButton(
+        label: Int,
+        primary: Boolean = false,
+        danger: Boolean = false,
+        onClick: () -> Unit,
+    ) = Button(this).apply {
         setText(label)
         isAllCaps = false
         textSize = 12f
-        setTextColor(if (accentColor != null) Color.rgb(6, 12, 22) else GlassUi.TEXT_PRIMARY)
-        typeface = Typeface.create(Typeface.DEFAULT, if (accentColor != null) Typeface.BOLD else Typeface.NORMAL)
-        background = GlassUi.glassPill(context, accentColor)
+        val filled = primary || danger
+        setTextColor(if (filled) Color.rgb(16, 14, 10) else GlassUi.TEXT_PRIMARY)
+        typeface = Typeface.create(Typeface.DEFAULT, if (filled) Typeface.BOLD else Typeface.NORMAL)
+        background = GlassUi.glassPill(context, primary = primary, danger = danger)
         minHeight = 0
         minimumHeight = 0
         minWidth = 0
         minimumWidth = 0
-        val ph = GlassUi.dp(context, 12f).toInt()
+        val ph = GlassUi.dp(context, 13f).toInt()
         val pv = GlassUi.dp(context, 7f).toInt()
         setPadding(ph, pv, ph, pv)
         layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
@@ -262,7 +251,7 @@ class MainActivity : Activity() {
 
     private fun keepClearOfSystemBars(root: LinearLayout) {
         val basePadH = GlassUi.dp(this, 12f).toInt()
-        val basePadV = GlassUi.dp(this, 6f).toInt()
+        val basePadV = GlassUi.dp(this, 8f).toInt()
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val safe = insets.getInsets(
@@ -287,7 +276,6 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Asks Android to offer the Quick Settings tile. Android 13 and later only. */
     private fun requestTile() {
         if (Build.VERSION.SDK_INT < 33) return
         getSystemService(StatusBarManager::class.java).requestAddTileService(

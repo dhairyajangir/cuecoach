@@ -6,74 +6,67 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 
-/** Reusable 2027 frosted-glass styling helpers using pure Android SDK drawables. */
+/** Material-grounded frosted glass palette and drawables (no neon, calm hierarchy). */
 object GlassUi {
-    val BG_TOP = Color.rgb(6, 10, 22)
-    val BG_MID = Color.rgb(11, 19, 39)
-    val BG_BOTTOM = Color.rgb(6, 20, 32)
+    val BG_TOP = Color.rgb(14, 17, 22)
+    val BG_BOTTOM = Color.rgb(20, 24, 32)
 
-    val ACCENT_CYAN = Color.rgb(56, 232, 255)
-    val ACCENT_EMERALD = Color.rgb(52, 211, 153)
-    val ACCENT_GOLD = Color.rgb(255, 214, 70)
-    val ACCENT_CORAL = Color.rgb(255, 92, 112)
-    val TEXT_PRIMARY = Color.rgb(241, 246, 255)
-    val TEXT_MUTED = Color.argb(185, 206, 222, 248)
+    val ACCENT_BRASS = Color.rgb(226, 185, 111)
+    val ACCENT_DANGER = Color.rgb(224, 108, 117)
+    val TEXT_PRIMARY = Color.rgb(245, 247, 250)
+    val TEXT_MUTED = Color.argb(175, 200, 208, 220)
 
     fun dp(context: Context, value: Float): Float = value * context.resources.displayMetrics.density
 
     fun ambientBackground(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(BG_TOP, BG_MID, BG_BOTTOM),
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(BG_TOP, BG_BOTTOM),
     )
 
-    /** Frosted translucent glass card with hairline specular border. */
-    fun glassCard(context: Context, radiusDp: Float = 18f, fillAlpha: Int = 52): GradientDrawable =
-        GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(
-                Color.argb(fillAlpha + 22, 255, 255, 255),
-                Color.argb(fillAlpha, 140, 185, 255),
-            ),
-        ).apply {
+    /** Calm frosted glass surface with subtle 1px hairline border. */
+    fun glassCard(context: Context, radiusDp: Float = 16f, fillAlpha: Int = 18): GradientDrawable =
+        GradientDrawable().apply {
             cornerRadius = dp(context, radiusDp)
-            setStroke(dp(context, 1f).toInt().coerceAtLeast(1), Color.argb(66, 255, 255, 255))
+            setColor(Color.argb(fillAlpha, 255, 255, 255))
+            setStroke(dp(context, 1f).toInt().coerceAtLeast(1), Color.argb(28, 255, 255, 255))
         }
 
-    /** Sleek frosted pill button with luminous hover/press feedback. */
+    /** Primary warm brass pill or quiet translucent ghost control. */
     fun glassPill(
         context: Context,
-        accentColor: Int? = null,
+        primary: Boolean = false,
+        danger: Boolean = false,
         radiusDp: Float = 999f,
     ): StateListDrawable {
         val r = dp(context, radiusDp)
         val strokeW = dp(context, 1f).toInt().coerceAtLeast(1)
 
-        val normal = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (accentColor != null) {
-                intArrayOf(
-                    Color.argb(190, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
-                    Color.argb(135, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
-                )
-            } else {
-                intArrayOf(Color.argb(56, 255, 255, 255), Color.argb(26, 170, 205, 255))
-            },
-        ).apply {
+        val normal = GradientDrawable().apply {
             cornerRadius = r
-            setStroke(
-                strokeW,
-                accentColor?.let { Color.argb(210, 255, 255, 255) } ?: Color.argb(72, 255, 255, 255),
-            )
+            when {
+                danger -> {
+                    setColor(Color.argb(225, 224, 108, 117))
+                    setStroke(strokeW, Color.argb(60, 255, 255, 255))
+                }
+                primary -> {
+                    setColor(ACCENT_BRASS)
+                    setStroke(strokeW, Color.argb(55, 255, 255, 255))
+                }
+                else -> {
+                    setColor(Color.argb(16, 255, 255, 255))
+                    setStroke(strokeW, Color.argb(30, 255, 255, 255))
+                }
+            }
         }
 
         val pressed = GradientDrawable().apply {
             cornerRadius = r
-            setColor(
-                accentColor?.let {
-                    Color.argb(230, Color.red(it), Color.green(it), Color.blue(it))
-                } ?: Color.argb(95, 255, 255, 255),
-            )
-            setStroke(strokeW, Color.argb(160, 255, 255, 255))
+            when {
+                danger -> setColor(Color.rgb(205, 88, 98))
+                primary -> setColor(Color.rgb(210, 168, 96))
+                else -> setColor(Color.argb(36, 255, 255, 255))
+            }
+            setStroke(strokeW, Color.argb(64, 255, 255, 255))
         }
 
         return StateListDrawable().apply {
@@ -82,29 +75,12 @@ object GlassUi {
         }
     }
 
-    /** Tier badge pill matching shot difficulty. */
-    fun tierBadge(context: Context, tier: String): Pair<GradientDrawable, Int> {
-        val base = when (tier) {
-            "EASY" -> ACCENT_EMERALD
-            "CLEAN" -> ACCENT_CYAN
-            "BANK" -> ACCENT_GOLD
-            "RISKY" -> ACCENT_CORAL
-            else -> Color.rgb(180, 150, 255)
-        }
-        val bg = GradientDrawable().apply {
-            cornerRadius = dp(context, 999f)
-            setColor(Color.argb(58, Color.red(base), Color.green(base), Color.blue(base)))
-            setStroke(dp(context, 1f).toInt().coerceAtLeast(1), Color.argb(190, Color.red(base), Color.green(base), Color.blue(base)))
-        }
-        return bg to base
-    }
-
-    /** Floating dark frosted pill used by the overlay bubble. */
+    /** Quiet frosted floating pill used by the Android overlay toggle bubble. */
     fun floatingBubble(context: Context): LayerDrawable {
         val outer = GradientDrawable().apply {
             cornerRadius = dp(context, 999f)
-            setColor(Color.argb(185, 8, 14, 28))
-            setStroke(dp(context, 1.2f).toInt().coerceAtLeast(1), Color.argb(115, 56, 232, 255))
+            setColor(Color.argb(205, 16, 19, 24))
+            setStroke(dp(context, 1f).toInt().coerceAtLeast(1), Color.argb(48, 255, 255, 255))
         }
         return LayerDrawable(arrayOf(outer))
     }
