@@ -1,24 +1,98 @@
 # CueCoach
 
-An 8-ball practice app. Drag balls on its own table to see where to aim.
-It does not read or draw over other apps.
+A small 8-ball practice app for Android and iPhone. Set up any position on its own table and it
+shows where to aim, where the white ball makes contact and which pocket to use.
 
-## Build
+It is a practice tool. It does not read, capture or draw over any other app or game.
 
-Needs JDK 17 and the Android SDK (platform 36). Put the SDK path in `local.properties`.
+| Android | iPhone |
+| --- | --- |
+| ![Best shot on Android](docs/images/android-best-shot.png) | ![Best shot on iPhone](docs/images/ios-best-shot.png) |
+
+## How it works
+
+1. **Set the position.** Drag the white ball and the numbered balls. **Add ball** puts another on
+   the table; drop a ball past the rail to remove it.
+2. **Read the shot.**
+
+   | On screen | Meaning |
+   | --- | --- |
+   | Brown stick and white line | Where to aim and hit |
+   | White circle | Where the white ball is at contact |
+   | Yellow line and ring | The ball's path and the target pocket |
+   | Dashed blue line | Roughly where the white ball goes next |
+   | Dashed red line | The white ball may drop in a pocket |
+
+3. **Compare.** **Next shot** steps through the other options, easiest first, including
+   one-cushion bank shots.
+
+| Bank shot, Android | Bank shot, iPhone |
+| --- | --- |
+| ![Bank shot on Android](docs/images/android-bank-shot.png) | ![Bank shot on iPhone](docs/images/ios-bank-shot.png) |
+
+The maths is described in [docs/how-it-works.md](docs/how-it-works.md).
+
+## Open it from the quick panel
+
+**Android:** tap **Add tile** (Android 13 or later) to add CueCoach to Quick Settings. On older
+versions, edit Quick Settings and drag the tile in.
+
+| Add the tile | Tile in Quick Settings |
+| --- | --- |
+| ![Android add tile prompt](docs/images/android-add-tile.png) | ![CueCoach Quick Settings tile](docs/images/android-quick-settings.png) |
+
+**iPhone (iOS 18 or later):** open Control Center, tap **+**, then **Add a Control**, and pick
+**CueCoach**.
+
+| Pick the control | Button in Control Center |
+| --- | --- |
+| <img src="docs/images/ios-add-control.png" width="300" alt="CueCoach in the iOS control list"> | <img src="docs/images/ios-control-center.png" width="300" alt="CueCoach button in Control Center"> |
+
+## Install
+
+**Android 8 or later:** download `cuecoach-<version>.apk` from the repository's Releases page, open
+it on the phone and allow installs from that source.
+
+**iPhone:** there is no downloadable build for real devices, because iOS apps must be signed with
+your own Apple ID. Open `ios/CueCoach.xcodeproj` in Xcode, choose your team under
+Signing & Capabilities for both targets, pick your iPhone and press Run. If Xcode says a bundle
+identifier is taken, change `com.cuecoach.ios` and `com.cuecoach.ios.control` to your own (the
+second must start with the first).
+
+## Build and test
+
+Android needs JDK 17 and the Android SDK (platform 36), with the SDK path in `local.properties`
+(`sdk.dir=/path/to/sdk`).
 
 ```bash
 export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
 ./gradlew :engine:test :app:assembleRelease
 ```
 
-APK: `app/build/outputs/apk/release/app-release.apk` (signed with the debug key, for personal use).
+The APK is written to `app/build/outputs/apk/release/`.
 
-## Use
+iOS needs Xcode 16 or later.
 
-- Drag the white ball or a numbered ball. Drop a numbered ball past the rail to remove it.
-- White line: where to hit. Circle: where the white ball makes contact. Yellow: the ball's path.
-  Dashed: roughly where the white ball goes next (red means it may drop in a pocket).
-- Add tile (Android 13+) puts CueCoach in Quick Settings. On older phones, edit Quick Settings and drag it in.
+```bash
+swift test --package-path ios
+xcodebuild -project ios/CueCoach.xcodeproj -scheme CueCoach -destination 'generic/platform=iOS Simulator' build
+```
 
-Shots assume no spin. Bank shots are estimates.
+## Layout
+
+| Path | What is there |
+| --- | --- |
+| `engine/` | Shot engine in Kotlin, with tests |
+| `app/` | Android app and Quick Settings tile |
+| `ios/Engine/` | The same engine in Swift, with tests in `ios/EngineTests/` |
+| `ios/App/`, `ios/Control/` | iPhone app and Control Center button |
+
+## Limits
+
+- No spin. The white ball's path assumes a stun shot, so follow and draw will differ.
+- Bank shots use ideal mirror angles and are estimates.
+- Every numbered ball is a candidate; it does not track solids, stripes or turn order.
+- The layout is not saved after the app is closed.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version and
+[docs/releasing.md](docs/releasing.md) for how to publish one.
