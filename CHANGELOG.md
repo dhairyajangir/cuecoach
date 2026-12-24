@@ -2,7 +2,13 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
 ### Added
+- Shared zero-dependency `FrameDetector` in Kotlin and Swift for blue, red, green, and teal felt tables.
+- Android live transparent touch-pass-through overlay (`OverlayService` with `MediaProjection` and `FLAG_NOT_TOUCHABLE`).
+- Android foreground detection (`GameDetector` via `UsageStatsManager`), opacity slider, on/off switch, collapsible mini toggle bubble, and Quick Settings tile toggle.
+- iOS `ScreenshotAnalyzerView` (**Scan shot**) using `PhotosPicker` with adjustable-opacity aim overlay, toggle, and shot cycling.
 - MIT license.
 
 ## [1.0.0] - 2026-12-24

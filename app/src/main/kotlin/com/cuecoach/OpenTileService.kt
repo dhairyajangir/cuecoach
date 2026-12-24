@@ -7,17 +7,31 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/** The Quick Settings tile. Tapping it opens the practice table. */
+/** The Quick Settings tile. Toggles the overlay when active, otherwise opens CueCoach. */
 class OpenTileService : TileService() {
     override fun onStartListening() {
-        qsTile?.apply {
-            state = Tile.STATE_INACTIVE
-            updateTile()
-        }
+        syncTile()
     }
 
     override fun onClick() {
+        if (OverlayService.isRunning) {
+            startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_TOGGLE))
+            syncTile()
+            return
+        }
         if (isLocked) unlockAndRun { open() } else open()
+    }
+
+    private fun syncTile() {
+        val prefs = OverlayPrefs(this)
+        qsTile?.apply {
+            state = if (OverlayService.isRunning && prefs.enabled) {
+                Tile.STATE_ACTIVE
+            } else {
+                Tile.STATE_INACTIVE
+            }
+            updateTile()
+        }
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")

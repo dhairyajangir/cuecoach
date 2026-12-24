@@ -8,4 +8,13 @@
     <string name="tile_already_added">The tile is already in Quick Settings.</string>
     <string name="no_balls">Add a ball to see a shot.</string>
     <string name="no_shot">No clear shot from here. Move a ball.</string>
+    <string name="overlay_start">Start overlay</string>
+    <string name="overlay_stop">Stop overlay</string>
+    <string name="overlay_toggle">Toggle</string>
+    <string name="overlay_opacity">Opacity</string>
+    <string name="overlay_bubble">Bubble</string>
+    <string name="overlay_perm_draw">Allow overlay permission first.</string>
+    <string name="overlay_perm_usage">Usage access</string>
+    <string name="overlay_notification_title">CueCoach overlay active</string>
+    <string name="overlay_notification_text">Pass-through aim guide for 8 Ball Pool</string>
 </resources>
