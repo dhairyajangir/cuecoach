@@ -39,10 +39,12 @@ required.
    per-session screen capture prompt.
 2. Optionally grant **Usage access** so CueCoach hides automatically when you leave
    `com.miniclip.eightballpool`.
-3. Controls in the app bar:
+3. Controls in the bottom frosted-glass dock:
+   - **Start overlay / Stop overlay** — launches or stops the live `MediaProjection` overlay.
    - **Toggle** switch — turn the overlay layer on or off without stopping capture.
-   - **Opacity** slider — adjust transparency from `10%` to `100%`.
    - **Bubble** switch — show or hide a small draggable **ON/OFF + NEXT** pill over the game.
+   - **Opacity** slider — adjust transparency from `10%` to `100%`.
+   - **Usage access** button — jump straight to Android's Usage Access settings.
    - The main guideline canvas uses `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE`, so all touches pass
      straight through to the game.
 4. When the overlay is running, tapping the Quick Settings tile toggles it on/off.

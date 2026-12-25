@@ -221,6 +221,7 @@ class TableView(context: Context) : View(context) {
 
         // Matte walnut-slate rail frame.
         paint.style = Paint.Style.FILL
+        paint.alpha = 255
         paint.shader = LinearGradient(
             l - rail, t - rail, r + rail, b + rail,
             Color.rgb(42, 35, 31), Color.rgb(24, 20, 18), Shader.TileMode.CLAMP,
@@ -233,6 +234,7 @@ class TableView(context: Context) : View(context) {
 
         // Tournament emerald cloth with natural overhead falloff.
         paint.style = Paint.Style.FILL
+        paint.alpha = 255
         paint.shader = RadialGradient(
             (l + r) / 2f, (t + b) / 2f, (r - l) * 0.62f,
             Color.rgb(24, 110, 86), Color.rgb(15, 76, 62), Shader.TileMode.CLAMP,

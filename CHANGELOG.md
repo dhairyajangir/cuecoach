@@ -10,7 +10,11 @@ Live camera mode on iOS (no screenshots) and refined material-grounded design.
 - iOS `LiveCameraView` (**Live** button): real-time `AVCaptureSession` table detection and auto-best aim overlay with hysteresis smoothing, **Overlay** toggle, **Opacity** slider, and **Alt** shot override.
 - `NSCameraUsageDescription` configured in the Xcode project.
 
+### Fixed
+- Fixed Android `TableView` shader fills inheriting stale stroke alpha so the walnut-slate rails and tournament emerald cloth render at full brightness.
+
 ### Changed
+- Updated `docs/images/android-best-shot.png` from the `cuecoach` Android emulator alongside `docs/images/ios-best-shot.png`.
 - Redesigned Android (`GlassUi`, `MainActivity`, `TableView`, `OverlayService`) and iOS (`ContentView`, `TableModel`, `TableView`, `LiveCameraView`, `ScreenshotAnalyzerView`) with calm, material-grounded styling: matte slate-charcoal background, walnut-slate rails, tournament emerald cloth, warm brass accent, chalk-white aim line, and plain-language HUD hierarchy (no neon glow overload).
 - Updated `README.md` and `docs/how-it-works.md` covering live modes and OS sandbox limits (why silent cross-app pixel reading without user-consented capture is blocked on both Android and iOS).
 - Updated `docs/images/ios-best-shot.png` and release APK `cuecoach-1.3.0.apk`.
